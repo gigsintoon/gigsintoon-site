@@ -139,3 +139,30 @@ app.http('nightlyMatchCovers', {
     } catch (err) { return fail(context, err); }
   }
 });
+
+// POST /api/nightly/owner (header x-report-key) {calls:[{route:'manage/status', method:'POST', query:'', body:{...}}]}
+// Lets Claude's own site jobs (the "Site jobs" workflow) do owner-only changes without Michael's sign-in, which
+// Azure ends after a few hours. Only manage/* routes; runs the calls in order and returns each result.
+app.http('nightlyOwner', {
+  methods: ['POST'],
+  authLevel: 'anonymous',
+  route: 'nightly/owner',
+  handler: async (request, context) => {
+    if (!isRunner(request)) return json({ error: 'Only the overnight run.' }, 403);
+    const b = await request.json().catch(() => ({}));
+    const calls = Array.isArray(b.calls) ? b.calls.slice(0, 100) : [];
+    const results = [];
+    for (const c of calls) {
+      const route = String(c.route || '');
+      if (!/^manage\/[a-z0-9-]+$/.test(route)) { results.push({ route, status: 400, error: 'Only manage/* routes' }); continue; }
+      try {
+        const r = await runAsOwner(route, (c.method || 'POST').toUpperCase(), '/api/' + route + (c.query ? '?' + c.query : ''),
+          c.body == null ? '' : JSON.stringify(c.body), context);
+        let body = r.jsonBody;
+        if (body === undefined && r.body) { try { body = JSON.parse(r.body); } catch { body = String(r.body).slice(0, 500); } }
+        results.push({ route, status: r.status || 200, body });
+      } catch (e) { results.push({ route, status: 500, error: e.message }); }
+    }
+    return json({ ok: true, results });
+  }
+});

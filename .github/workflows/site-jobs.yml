@@ -1,0 +1,23 @@
+name: Site jobs
+# Run by Claude for owner-only site changes (statuses, to-do items, fixes) without needing Michael's sign-in.
+# Input: JSON list of {route: "manage/...", method, query, body}. Results are printed in the log.
+on:
+  workflow_dispatch:
+    inputs:
+      calls:
+        description: 'JSON list of {route, method, query, body}'
+        required: true
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the site
+        env:
+          REPORT_KEY: ${{ secrets.REPORT_KEY }}
+          CALLS: ${{ github.event.inputs.calls }}
+        run: |
+          printf '%s' "$CALLS" | python3 -c 'import json,sys; print(json.dumps({"calls": json.load(sys.stdin)}))' > body.json
+          curl -sS -m 230 --retry 2 --retry-delay 20 -H "x-report-key: $REPORT_KEY" -H 'Content-Type: application/json' \
+            --data-binary @body.json "https://www.gigsintoon.co.uk/api/nightly/owner" -o out.json -w "HTTP %{http_code}\n"
+          python3 -m json.tool out.json
+          python3 -c 'import json; o=json.load(open("out.json")); assert o.get("ok"), o'
