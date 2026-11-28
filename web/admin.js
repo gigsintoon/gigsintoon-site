@@ -18,6 +18,18 @@ let month = (() => {
   return +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', month: 'numeric' }).format(new Date());
 })();
 let rows = [];
+// Today (UK) – the list opens scrolled to today's releases when showing the current month
+const ukNow = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
+const todayM = +ukNow.find(p => p.type === 'month').value, todayD = +ukNow.find(p => p.type === 'day').value;
+let jumped = false;
+function jumpToToday() {
+  if (jumped || month !== todayM) return;
+  jumped = true;
+  const tr = [...document.querySelectorAll('tr.daystart[data-day]')].find(t => +t.dataset.day >= todayD);
+  if (!tr) return;
+  const hdr = (document.querySelector('header.top')?.offsetHeight || 0) + (document.querySelector('.rel thead')?.offsetHeight || 0) + 8;
+  window.scrollTo({ top: tr.getBoundingClientRect().top + window.scrollY - hdr, behavior: 'instant' });
+}
 
 $('months').innerHTML = MONTHS.map((m, i) =>
   `<button type="button" class="yearbtn" data-m="${i + 1}">${m.slice(0, 3)}</button>`).join('');
@@ -32,6 +44,7 @@ async function load() {
   rows = body.rows;
   render();
   pending();
+  jumpToToday();
 }
 
 function render() {
@@ -53,7 +66,7 @@ function render() {
     const start = r.ReleaseDay !== lastDay ? ' daystart' : '';
     lastDay = r.ReleaseDay;
     const chart = r.ChartPosition ? `No. ${r.ChartPosition}` : (r.ChartNote || '');
-    return `<tr class="r c-${c}${start}" data-id="${r.ReleaseId}">
+    return `<tr class="r c-${c}${start}${month === todayM && r.ReleaseDay === todayD ? ' today' : ''}" data-id="${r.ReleaseId}" data-day="${r.ReleaseDay}">
       <td>${dayCell}</td>
       <td>${esc(r.Band)}${r.Changed ? '<span class="changed" title="Changed here – not in the spreadsheet yet"></span>' : ''}</td>
       <td>${esc(r.Title)}</td>
