@@ -44,7 +44,9 @@ input[type=date]{background:var(--panel);color:var(--text);border:1px solid var(
 .empty{padding:40px 0;color:var(--muted)}
 .nav{display:flex;gap:14px;margin-left:8px}
 .nav a{color:var(--muted);text-decoration:none;font-size:15px;white-space:nowrap}
-.nav a.on,.nav a:hover{color:var(--text)}
+.nav a.on{color:var(--text)}
+/* Hover (and keyboard focus): gold like "toon", and bold without the menu shifting (faux bold via text-shadow) */
+.nav a:hover,.nav a:focus-visible{color:var(--accent);text-shadow:.35px 0 0 currentColor,-.35px 0 0 currentColor}
 .adminbar{background:var(--accent);color:#16130a;font-size:14px;box-shadow:0 1px 0 rgba(0,0,0,.4)}
 .adminbar .wrap{display:flex;gap:6px 14px;align-items:center;min-height:40px;flex-wrap:wrap}
 .adminbar .abt{font-weight:800;text-transform:uppercase;letter-spacing:.08em;font-size:12px;opacity:.75;margin-right:4px}
@@ -77,7 +79,7 @@ h2{margin:18px 0 4px}h3{margin:24px 0 4px}
 .sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.set ol{padding-left:22px;margin:6px 0}.set li{margin:2px 0}
 .btn{display:inline-block;background:var(--accent);color:#111;font-weight:700;text-decoration:none;padding:8px 14px;border-radius:8px}
 .social{display:flex;gap:6px;align-items:center;margin-left:auto}.social a{display:flex;width:34px;height:34px;align-items:center;justify-content:center;border-radius:8px;color:var(--muted)}
-.social a:hover{color:var(--text);background:var(--line)}.social svg{width:18px;height:18px;fill:currentColor}
+.social a:hover,.social a:focus-visible{color:var(--accent);background:var(--line)}.social a:hover svg,.social a:focus-visible svg{transform:scale(1.12)}.social svg{transition:transform .12s}.social svg{width:18px;height:18px;fill:currentColor}
 .aboutpics{margin:20px 0;display:grid;grid-template-columns:1fr 1fr;gap:10px}.aboutpics img{width:100%;border-radius:8px}.aboutpics figcaption{grid-column:1/-1;color:var(--muted);font-size:14px}
 .gig.teaser{cursor:default;border-style:dashed}.tblur{width:120px;flex:none;overflow:hidden;border-radius:6px}.tblur img{width:100%}
 .form{display:grid;gap:12px;max-width:640px;margin:14px 0 20px}.form label{display:flex;flex-direction:column;gap:4px;font-size:14px}
