@@ -57,11 +57,15 @@ function route() {
 }
 
 // Count the visit (no cookies, nothing personal – see /privacy)
+// Not counted: devices Micky has marked as his own (visitors page), automated browsers, and test/preview copies of the site
+const noCount = (function(){try{return localStorage.getItem('gigsNoCount')==='1'||navigator.webdriver||!/(^|\.)gigsintoon\.co\.uk$/.test(location.hostname)}catch(e){return false}})();
 // Count a button press (shown on the visitors page; not counted as a page view)
 function countClick(name) {
+  if (noCount) return;
   try { fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ click: name }) }); } catch { /* ignore */ }
 }
 function countVisit(as) {
+  if (noCount) return;
   try {
     // Arriving through a short link from a post (/day/11-24, /gig/150, /band/701): that page hands on the address
     // clicked and the site the visitor came from (X, Bluesky...), which the jump to this page would otherwise lose.
