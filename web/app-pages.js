@@ -24,6 +24,7 @@ function setMeta(title, desc) {
   if (d && desc && !home) d.setAttribute('content', desc);
   const c = document.querySelector('link[rel="canonical"]');
   if (c) c.setAttribute('href', 'https://www.gigsintoon.co.uk' + (home ? '/' : location.pathname + location.search));
+  if (typeof countPage === 'function') countPage();
 }
 window.addEventListener('popstate', routeNow);
 // In-page "Back": a step back within the site if there is one, otherwise today's page
