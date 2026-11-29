@@ -10,7 +10,11 @@ app.http('hit', {
   handler: async (request, context) => {
     if (isOwner(request)) return { status: 204 };           // don't count Micky's own visits
     const ua = request.headers.get('user-agent') || '';
-    if (/bot|crawl|spider|preview|monitor/i.test(ua)) return { status: 204 };
+    // Robots, link previews, uptime checkers and scripts aren't visitors
+    if (!ua || /bot|crawl|spider|slurp|preview|monitor|uptime|headless|lighthouse|pagespeed|facebookexternalhit|embedly|python|curl|wget|httpclient|okhttp|axios|node-fetch|undici|go-http|java\/|libwww|scrapy|phantomjs|selenium|puppeteer|playwright/i.test(ua)) return { status: 204 };
+    // Only count hits sent from the site itself (not test copies or someone posting to the API directly)
+    const from = request.headers.get('origin') || request.headers.get('referer') || '';
+    if (from && !/^https:\/\/(www\.)?gigsintoon\.co\.uk(\/|$)/.test(from)) return { status: 204 };
     try {
       const b = await request.json().catch(() => ({}));
       // A button press (e.g. "Surprise me") is counted on its own, not as a page view
@@ -22,7 +26,7 @@ app.http('hit', {
       const path = String(b.path || '/').replace(/[?#].*$/, '').slice(0, 200) || '/';
       let ref = '';
       try { ref = b.ref ? new URL(b.ref).hostname.replace(/^www\./, '') : ''; } catch { ref = ''; }
-      if (/gigsintoon\.co\.uk$/.test(ref)) ref = '';
+      if (/gigsintoon\.co\.uk$|azurestaticapps\.net$|^localhost$/.test(ref)) ref = '';
       const device = /mobile|android|iphone|ipad/i.test(ua) ? 'mobile' : 'desktop';
       // Counted in Table Storage (no database wake-up for visitors); keyed by UK date
       const today = ukDay();

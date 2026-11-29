@@ -92,3 +92,14 @@ $('range').addEventListener('click', e => { const b = e.target.closest('[data-d]
 let savedRange = '30';
 try { savedRange = localStorage.getItem('visitorsRange') || '30'; } catch { /* ignore */ }
 pickRange(savedRange);
+
+// Micky's own visits: signed-in visits are never counted, and opening this page marks the device as his,
+// so it stays uncounted after the sign-in runs out (e.g. on his phone). He can switch it back on here.
+function showMe() {
+  let off = false; try { off = localStorage.getItem('gigsNoCount') === '1'; } catch { /* ignore */ }
+  $('meCount').innerHTML = off ? 'Your visits on this device aren\'t counted. <button class="linkbtn" id="meToggle">Count them again</button>'
+    : 'Your visits on this device are being counted when you\'re signed out. <button class="linkbtn" id="meToggle">Stop counting this device</button>';
+  $('meToggle').onclick = () => { try { if (off) localStorage.setItem('gigsNoCount', '0'); else localStorage.setItem('gigsNoCount', '1'); } catch { /* ignore */ } showMe(); };
+}
+try { if (localStorage.getItem('gigsNoCount') === null) localStorage.setItem('gigsNoCount', '1'); } catch { /* ignore */ }
+showMe();
