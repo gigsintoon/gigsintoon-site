@@ -131,8 +131,8 @@ async function ensureHits() {
 
 // Page views by day/page/referrer/place for the last n UK days, from Table Storage
 const lastDays = n => { const out = []; let d = ukDay(); for (let i = 0; i < n; i++) { out.unshift(d); d = dayBefore(d); } return out; };
-async function visitData(days, top = 20) {
-  const ds = lastDays(days);
+async function visitData(days, top = 20, onlyDay = null) {
+  const ds = onlyDay ? [onlyDay] : lastDays(days);   // onlyDay = one UK date (the "Yesterday" filter)
   // one query per table for the whole period (dates sort as text), instead of one per day
   const [pv, pl, cl] = await Promise.all([store.rowsBetween('pageviews', ds[0], ds[ds.length - 1]),
     store.rowsBetween('pageplaces', ds[0], ds[ds.length - 1]).catch(() => []),
