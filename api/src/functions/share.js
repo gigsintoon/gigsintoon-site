@@ -71,7 +71,7 @@ function page(c, url) {
   const title = c.title || 'Gigs in toon – music on the day it happened';
   const desc = c.description || 'A lifetime of music I love – my collection and gig memories, on the day they happened.';
   const image = c.image || DEFAULT_IMG;
-  const big = !c.image || c.image === DEFAULT_IMG || c.photo;   // covers are square: small card; photos and the banner: large
+  const big = !c.image || c.image === DEFAULT_IMG || c.photo || c.card;   // covers are square: small card; photos and the banner: large
   const to = esc(c.target || '/');
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -82,7 +82,7 @@ function page(c, url) {
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(image)}">
 <meta property="og:image:alt" content="${esc(c.imageAlt || 'Gigs in toon')}">
-${image === DEFAULT_IMG ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : ''}
+${image === DEFAULT_IMG || c.card ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : ''}
 <meta name="twitter:card" content="${big ? 'summary_large_image' : 'summary'}"><meta name="twitter:site" content="@gigsintoon">
 <meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}">
 <meta name="twitter:image" content="${esc(image)}">
@@ -92,6 +92,113 @@ ${image === DEFAULT_IMG ? '<meta property="og:image:width" content="1200"><meta 
 </head><body><p><a href="${to}">${esc(title)}</a></p>
 <script src="/go.js?v=20261125" data-to="${to}"></script></body></html>`;
 }
+
+// Branded preview pictures for the share links (29 Nov 2026): 1200x630, dark background, the cover or gig photo framed
+// in gold, the day / gig / band in big type and "Gigs in toon" at the bottom, in the style of the social post cards.
+// GET /api/card/day/11-27.jpg, /api/card/gig/150.jpg, /api/card/band/701.jpg, /api/card/vote/open.jpg, /api/card/vote/result.jpg
+const wrap = (t, max, lines) => {
+  const out = []; let cur = '';
+  for (const w of String(t || '').split(/\s+/).filter(Boolean)) {
+    if (!cur) cur = w; else if ((cur + ' ' + w).length <= max) cur += ' ' + w; else { out.push(cur); cur = w; }
+  }
+  if (cur) out.push(cur);
+  if (out.length > lines) { out.length = lines; out[lines - 1] = out[lines - 1].replace(/\s*\S*$/, '') + '…'; }
+  return out;
+};
+const MILESTONE = y => y >= 10 && (y === 15 || y % 5 === 0);
+async function cardImage(kind, key) {
+  const W = 1200, H = 630, S = 470, X = 60, Y = 80;
+  let img = null, pill = '', head = '', sub = '', meta = '', years = 0, quad = null;
+  if (kind === 'day' && /^\d{2}-\d{2}$/.test(key)) {
+    const [m, d] = key.split('-').map(Number);
+    const day = await api(`/api/onthisday?month=${m}&day=${d}`) || {};
+    const rel = day.releases || [], gigs = day.gigs || [];
+    const cover = rel.find(r => r.CoverUrl); img = cover && cover.CoverUrl;
+    pill = 'ON THIS DAY'; head = `${ord(d)} ${MONTHS[m - 1]}`;
+    sub = cover ? `${cover.Title} – ${cover.Artist}` : '';
+    meta = [rel.length ? `${rel.length} release${rel.length === 1 ? '' : 's'}` : '', gigs.length ? `${gigs.length} gig memor${gigs.length === 1 ? 'y' : 'ies'}` : ''].filter(Boolean).join(' · ');
+  } else if (kind === 'gig' && /^\d{1,6}$/.test(key)) {
+    const g = (await api(`/api/gigs/${key}`) || {}).gig;
+    if (!g) return null;
+    const bands = (g.Bands || []).map(b => b.Name);
+    img = ((g.Images || [])[0] || {}).Url || null;
+    pill = 'GIG MEMORY'; head = bands[0] || 'Gig memory'; sub = g.Venue || '';
+    meta = [niceDate(g.GigDate), g.TourName].filter(Boolean).join(' · ');
+    years = new Date().getUTCFullYear() - new Date(g.GigDate).getUTCFullYear();
+  } else if (kind === 'band' && /^\d{1,6}$/.test(key)) {
+    const b = await api(`/api/bands/${key}`);
+    if (!b || !b.band) return null;
+    const rel = b.releases || [], gigs = b.gigs || [];
+    const cover = rel.find(r => r.CoverUrl); img = cover && cover.CoverUrl;
+    pill = 'BAND'; head = b.band.Name;
+    sub = cover ? cover.Title : '';
+    meta = [rel.length ? `${rel.length} release${rel.length === 1 ? '' : 's'}` : '', gigs.length ? `${gigs.length} gig memor${gigs.length === 1 ? 'y' : 'ies'}` : ''].filter(Boolean).join(' · ');
+  } else if (kind === 'vote' && /^(open|result)$/.test(key)) {
+    // Vote of the week: "open" = the four covers (Monday post), "result" = the winner (Saturday post)
+    const v = await api('/api/vote');
+    if (!v || !(v.entries || []).length) return null;
+    const word = { Album: 'Albums', Single: 'Singles', EP: 'EPs' }[v.type] || 'Releases';
+    pill = 'VOTE OF THE WEEK';
+    if (key === 'open') {
+      head = `${word} of ${v.year}`; sub = 'Which one gets your vote?'; meta = 'Voting closes Saturday at 6pm';
+      quad = v.entries.slice(0, 4).map(e => e.CoverUrl).filter(Boolean);
+    } else {
+      const win = (v.winners || []).map(id => v.entries.find(e => e.ReleaseId === id)).filter(Boolean);
+      if (!win.length) return null;
+      const res = (v.results || []).find(r => r.id === win[0].ReleaseId) || {};
+      img = win[0].CoverUrl;
+      head = win.length > 1 ? "It's a tie!" : 'The winner is…';
+      sub = win.map(w => `${w.Title} – ${w.Artist}`).join(' / ');
+      meta = `${word} of ${v.year}` + (res.pct != null && win.length === 1 ? ` · ${res.pct}% of ${v.total} vote${v.total === 1 ? '' : 's'}` : '');
+      if (win.length > 1) quad = win.slice(0, 4).map(w => w.CoverUrl).filter(Boolean);
+    }
+  } else return null;
+  const { sharp, fetchImage } = require('../shared-releases');
+  const layers = [];
+  if (quad && quad.length > 1) {   // 2x2 grid of covers in the picture area
+    const h = Math.floor(S / 2) - 3;
+    for (const [i, u] of quad.entries()) { try { layers.push({ input: await sharp()(await fetchImage(u)).resize(h, h, { fit: 'cover' }).jpeg().toBuffer(), left: X + (i % 2) * (h + 6), top: Y + Math.floor(i / 2) * (h + 6) }); } catch { /* skip */ } }
+    img = 'quad';
+  } else if (img) { try { layers.push({ input: await sharp()(await fetchImage(img)).resize(S, S, { fit: 'cover' }).jpeg().toBuffer(), left: X, top: Y }); } catch { img = null; } }
+  const F = 'font-family="Arial, Helvetica, sans-serif"';
+  const TX = X + S + 60, hl = wrap(head, 17, 2), sl = wrap(sub, 30, kind === 'vote' ? 3 : 2);
+  let y = 210;
+  const t = (txt, size, fill, weight = 400) => { const s = `<text x="${TX}" y="${y}" ${F} font-size="${size}" font-weight="${weight}" fill="${fill}">${esc(txt)}</text>`; return s; };
+  let txt = '';
+  for (const l of hl) { txt += t(l, 60, '#ececec', 800); y += 68; }
+  y += 6; for (const l of sl) { txt += t(l, 34, '#f2b134', 600); y += 44; }
+  if (meta) { y += 10; txt += t(meta.length > 38 ? meta.slice(0, 37) + '…' : meta, 28, '#9aa0a6'); }
+  const pw = pill.length * 17 + 44;
+  const vinyl = img ? '' : `<circle cx="${X + S / 2}" cy="${Y + S / 2}" r="${S / 2 - 10}" fill="#1b1d21"/>` +
+    [200, 180, 160, 140, 120].map(r => `<circle cx="${X + S / 2}" cy="${Y + S / 2}" r="${r}" fill="none" stroke="#24262b" stroke-width="2"/>`).join('') +
+    `<circle cx="${X + S / 2}" cy="${Y + S / 2}" r="80" fill="#f2b134"/><circle cx="${X + S / 2}" cy="${Y + S / 2}" r="9" fill="#111214"/>`;
+  const badge = MILESTONE(years) ? `<circle cx="${X + S - 30}" cy="${Y + 30}" r="66" fill="#f2b134" stroke="#111214" stroke-width="7"/>
+    <text x="${X + S - 30}" y="${Y + 40}" text-anchor="middle" ${F} font-size="54" font-weight="800" fill="#111214">${years}</text>
+    <text x="${X + S - 30}" y="${Y + 68}" text-anchor="middle" ${F} font-size="18" font-weight="800" fill="#111214">YEARS AGO</text>` : '';
+  const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${vinyl}
+    <rect x="${X - 2}" y="${Y - 2}" width="${S + 3}" height="${S + 3}" fill="none" stroke="#f2b134" stroke-width="3"/>${badge}
+    <text x="${X}" y="52" ${F} font-size="28" font-weight="700" fill="#f2b134">gigsintoon.co.uk</text>
+    <rect x="${TX}" y="95" width="${pw}" height="46" rx="23" fill="#f2b134"/>
+    <text x="${TX + 22}" y="127" ${F} font-size="26" font-weight="800" fill="#111214">${pill}</text>
+    ${txt}
+    <text x="${W - 60}" y="${H - 42}" text-anchor="end" ${F} font-size="36" font-weight="800" fill="#ececec">Gigs in <tspan fill="#f2b134">toon</tspan></text>
+  </svg>`);
+  return sharp()({ create: { width: W, height: H, channels: 3, background: '#111214' } })
+    .composite([...layers, { input: svg, left: 0, top: 0 }]).jpeg({ quality: 86 }).toBuffer();
+}
+app.http('shareCard', {
+  methods: ['GET', 'HEAD'],
+  authLevel: 'anonymous',
+  route: 'card/{kind}/{key}',
+  handler: async (request, context) => {
+    const kind = request.params.kind, key = String(request.params.key || '').replace(/\.jpg$/, '');
+    try {
+      const body = await cardImage(kind, key);
+      if (!body) return { status: 302, headers: { Location: DEFAULT_IMG } };
+      return { status: 200, body, headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=21600' } };
+    } catch (e) { context.warn('share card: ' + e.message); return { status: 302, headers: { Location: DEFAULT_IMG } }; }
+  }
+});
 
 app.http('share', {
   methods: ['GET', 'HEAD'],
@@ -104,6 +211,7 @@ app.http('share', {
     if (!/^\/(gig|day|band)\//.test(path)) path = '/' + String(request.query.get('p') || '').replace(/^\/+/, '');
     const m = /^\/(gig|day|band)\/([\w-]{1,10})\/?$/.exec(path);
     const c = m ? await cardFor(m[1], m[2]) : { target: '/' };
+    if (m && c.title) { c.image = `${BASE}/api/card/${m[1]}/${m[2]}.jpg`; c.card = true; }   // branded preview picture
     return { status: 200, body: page(c, BASE + (m ? `/${m[1]}/${m[2]}` : '/')),
       headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600' } };
   }
