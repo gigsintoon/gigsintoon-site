@@ -26,14 +26,15 @@ app.http('hit', {
       const path = String(b.path || '/').replace(/[?#].*$/, '').slice(0, 200) || '/';
       let ref = '';
       try { ref = b.ref ? new URL(b.ref).hostname.replace(/^www\./, '') : ''; } catch { ref = ''; }
-      if (/gigsintoon\.co\.uk$|azurestaticapps\.net$|^localhost$/.test(ref)) ref = '';
+      if (b.next || /gigsintoon\.co\.uk$|azurestaticapps\.net$|^localhost$/.test(ref)) ref = '';   // b.next: moving around the site, not a new arrival
       const device = /mobile|android|iphone|ipad/i.test(ua) ? 'mobile' : 'desktop';
       // Counted in Table Storage (no database wake-up for visitors); keyed by UK date
       const today = ukDay();
       const tz = /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(String(b.tz || '')) ? String(b.tz).slice(0, 60) : 'Unknown';
       await Promise.all([
         store.incr('pageviews', today, `${path}|${ref.slice(0, 200)}|${device}`, { Views: 1 }, { Path: path, RefHost: ref.slice(0, 200), Device: device }),
-        store.incr('pageplaces', today, tz, { Views: 1 }, { Place: tz }).catch(() => {})
+        // places are counted once per visit (the page they arrived on), so their total is the number of visits
+        b.next ? Promise.resolve() : store.incr('pageplaces', today, tz, { Views: 1 }, { Place: tz }).catch(() => {})
       ]);
       return { status: 204 };
     } catch (err) {

@@ -64,8 +64,25 @@ function countClick(name) {
   if (noCount) return;
   try { fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ click: name }) }); } catch { /* ignore */ }
 }
+// A short, readable name for the page being shown (the visitors page lists these): /day/11-27, /gig/150, /band/701, /page/favourites...
+function viewPath() {
+  const p = new URLSearchParams(location.search);
+  for (const k of ['gig', 'band', 'venue', 'year']) if (p.get(k)) return '/' + k + '/' + String(p.get(k)).slice(0, 60);
+  if (p.get('date')) return '/day/' + p.get('date');
+  if (p.get('page')) return '/page/' + p.get('page');
+  return '/';
+}
+// Moving around the site counts each page shown too (before 29 Nov 2026 only the first page of a visit was counted)
+let lastCounted = null;
+function countPage() {
+  const path = viewPath();
+  if (noCount || lastCounted === null || path === lastCounted) return;
+  lastCounted = path;
+  try { fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ path, next: 1 }) }); } catch { /* ignore */ }
+}
 function countVisit(as) {
   if (noCount) return;
+  lastCounted = as || viewPath();
   try {
     // Arriving through a short link from a post (/day/11-24, /gig/150, /band/701): that page hands on the address
     // clicked and the site the visitor came from (X, Bluesky...), which the jump to this page would otherwise lose.
@@ -73,7 +90,7 @@ function countVisit(as) {
     try { land = JSON.parse(sessionStorage.getItem('landing') || 'null'); sessionStorage.removeItem('landing'); } catch { land = null; }
     if (!land || !/^\/(day|gig|band)\/[\w-]{1,10}$/.test(land.p || '') || Date.now() - (land.t || 0) > 60000) land = null;
     fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
-      body: JSON.stringify({ path: as || (land && land.p) || location.pathname + (location.search.startsWith('?page=') ? location.search : ''), ref: viaDomain ? 'https://' + viaDomain + '/' : land ? land.r : document.referrer,
+      body: JSON.stringify({ path: as || (land && land.p) || viewPath(), ref: viaDomain ? 'https://' + viaDomain + '/' : land ? land.r : document.referrer,
         tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || '') }) });
   } catch { /* ignore */ }
 }
