@@ -46,13 +46,15 @@ app.http('visits', {
   route: 'manage/visits',
   handler: async (request, context) => {
     if (!isOwner(request)) return json({ error: 'Not allowed.' }, 403);
-    const days = Math.min(365, Math.max(1, parseInt(request.query.get('days'), 10) || 30));
+    const yesterday = request.query.get('days') === 'yesterday';
+    const days = yesterday ? 1 : Math.min(365, Math.max(1, parseInt(request.query.get('days'), 10) || 30));
+    const day = yesterday ? dayBefore(ukDay()) : ukDay();   // the single day shown by the Today / Yesterday filters
     try {
-      const { byDay, pages, refs, places, last7, clicks } = await visitData(days);
+      const { byDay, pages, refs, places, last7, clicks } = await visitData(days, 20, yesterday ? day : null);
       // Guess the cover: everyone who got it right each day (named on the board or not), from the daily tally - storage only
       let guess = null;
       try {
-        const ds = lastDays(Math.max(days, 7)), today = ukDay();
+        const ds = lastDays(Math.max(days, 8)), today = day;
         const rows = await store.rowsBetween('guesstally', ds[0], ds[ds.length - 1]);
         const by = rows.filter(r => r.rk === 't').map(r => ({ day: r.pk, tries: Number(r.Tries) || 0, correct: Number(r.Correct) || 0 })).sort((a, b) => a.day < b.day ? -1 : 1);
         const inPeriod = new Set(lastDays(days));
@@ -62,7 +64,7 @@ app.http('visits', {
                   period: { tries: period.reduce((a, r) => a + r.tries, 0), correct: period.reduce((a, r) => a + r.correct, 0), days: period.filter(r => r.tries).length },
                   last7: by.filter(r => new Set(lastDays(7)).has(r.day)) };
       } catch (e) { context.warn('guess figures: ' + e.message); }
-      return json({ days, byDay, pages, refs, places, last7, clicks, guess });
+      return json({ days: yesterday ? 'yesterday' : days, day, byDay, pages, refs, places, last7, clicks, guess });
     } catch (err) {
       return fail(context, err);
     }
