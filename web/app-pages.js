@@ -22,8 +22,11 @@ function setMeta(title, desc) {
   document.title = title && !home ? `${title} – Gigs in toon` : 'Gigs in toon – On This Day';
   const d = document.querySelector('meta[name="description"]');
   if (d && desc && !home) d.setAttribute('content', desc);
-  const c = document.querySelector('link[rel="canonical"]');
-  if (c) c.setAttribute('href', 'https://www.gigsintoon.co.uk' + (home ? '/' : location.pathname + location.search));
+  // The canonical tag is only added here (29 Nov 2026): a fixed "/" one in index.html made Google treat every
+  // ?date= / ?band= / ?gig= page in the sitemap as a copy of the home page ("Alternate page with proper canonical tag").
+  let c = document.querySelector('link[rel="canonical"]');
+  if (!c) { c = document.createElement('link'); c.rel = 'canonical'; document.head.appendChild(c); }
+  c.setAttribute('href', 'https://www.gigsintoon.co.uk' + (home ? '/' : location.pathname + location.search));
   if (typeof countPage === 'function') countPage();
 }
 window.addEventListener('popstate', routeNow);
