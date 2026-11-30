@@ -47,3 +47,6 @@ table.rel{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:40px}
 
 /* Today's releases: a gold edge so they stand out (the list opens scrolled to them) */
 .rel tr.today td:first-child{box-shadow:inset 3px 0 0 var(--accent)}.rel tr.today.daystart td:first-child a{color:var(--accent);font-weight:700}
+
+.foltable{border-collapse:collapse;width:100%;max-width:760px}.foltable th,.foltable td{text-align:left;padding:6px 10px;border-bottom:1px solid #2a2d33}.foltable .up,.tiles .up{color:#5cc27a}.foltable .down,.tiles .down{color:#e5484d}
+.folAdd{margin-top:24px}.folform{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:10px}.folform label{display:flex;flex-direction:column;font-size:13px;gap:4px}.folform input{width:130px}

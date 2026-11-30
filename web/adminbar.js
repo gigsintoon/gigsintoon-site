@@ -2,7 +2,7 @@
 (function () {
   const LINKS = [
     ['Release list', '/admin'], ['Add release', '/admin/add'], ['Messages', '/admin/messages'],
-    ['To do', '/admin/todo'], ['Visitors', '/admin/visitors'], ['Settings', '/admin/settings']
+    ['To do', '/admin/todo'], ['Visitors', '/admin/visitors'], ['Followers', '/admin/followers'], ['Settings', '/admin/settings']
   ];
   const here = location.pathname.replace(/\.html$/, '').replace(/^\/(add|messages|todo|visitors|settings)$/, '/admin/$1').replace(/\/$/, '') || '/';
   window.adminBarHtml = function (extra = '') {
