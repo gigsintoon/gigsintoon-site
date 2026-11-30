@@ -196,9 +196,9 @@ document.addEventListener('keydown', e => {
 // The Vote link in the menu appears once the vote is live (remembered for the visit)
 (async () => {
   let live = null;
-  try { live = sessionStorage.getItem('voteLive'); } catch { /* ignore */ }
+  try { live = sessionStorage.getItem('voteLive') === '1' ? '1' : null; } catch { /* ignore */ }
   if (live == null) {
-    try { live = (await (await fetch('/api/vote?status=1')).json()).live ? '1' : '0'; sessionStorage.setItem('voteLive', live); } catch { live = '0'; }
+    try { live = (await (await fetch('/api/vote?status=1')).json()).live ? '1' : '0'; if (live === '1') sessionStorage.setItem('voteLive', live); } catch { live = '0'; }   // only remember "live", so the link appears as soon as a vote opens
   }
   const a = document.getElementById('navVote');
   if (a && (live === '1' || (isAdmin && !asVisitor))) a.hidden = false;
