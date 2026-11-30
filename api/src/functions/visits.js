@@ -19,6 +19,12 @@ app.http('hit', {
       const b = await request.json().catch(() => ({}));
       // A button press (e.g. "Surprise me") is counted on its own, not as a page view
       const CLICKS = { surprise: 'Surprise me' };
+      // What Surprise me landed on (30 Nov 2026) – one row per release per day, shown on the visitors page
+      if (b.surprise && Number.isInteger(b.surprise.id)) {
+        const t = x => String(x || '').replace(/[<>]/g, '').slice(0, 120);
+        await store.incr('surprises', ukDay(), String(b.surprise.id), { Count: 1 }, { Title: t(b.surprise.title), Artist: t(b.surprise.artist), Year: Number(b.surprise.year) || null });
+        return { status: 204 };
+      }
       if (b.click) {
         if (CLICKS[b.click]) await store.incr('clicks', ukDay(), b.click, { Count: 1 }, { Name: CLICKS[b.click] });
         return { status: 204 };
@@ -69,7 +75,15 @@ app.http('visits', {
                   period: { tries: period.reduce((a, r) => a + r.tries, 0), correct: period.reduce((a, r) => a + r.correct, 0), days: period.filter(r => r.tries).length },
                   last7: by.filter(r => new Set(lastDays(7)).has(r.day)) };
       } catch (e) { context.warn('guess figures: ' + e.message); }
-      return json({ days: yesterday ? 'yesterday' : days, day, byDay, pages, refs, places, last7, clicks, guess });
+      // Surprise me picks in the period, newest day first
+      let surprises = [];
+      try {
+        const ds = yesterday ? [day] : lastDays(days);
+        surprises = (await store.rowsBetween('surprises', ds[0], ds[ds.length - 1]))
+          .map(r => ({ day: r.pk, id: Number(r.rk), title: r.Title, artist: r.Artist, year: r.Year, count: Number(r.Count) || 0, at: r.timestamp }))
+          .sort((a, b) => (b.day + (b.at || '')).localeCompare(a.day + (a.at || ''))).slice(0, 100);
+      } catch (e) { context.warn('surprises: ' + e.message); }
+      return json({ days: yesterday ? 'yesterday' : days, day, byDay, pages, refs, places, last7, clicks, guess, surprises });
     } catch (err) {
       return fail(context, err);
     }

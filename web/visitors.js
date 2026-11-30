@@ -47,6 +47,13 @@ async function loadVoteStats() {
       <p><b>${total}</b> vote${total === 1 ? '' : 's'} so far</p>${rows ? '<ol>' + rows + '</ol>' : '<p class="muted">No votes yet.</p>'}`;
   } catch { box.innerHTML = ''; }
 }
+// What Surprise me landed on (added 30 Nov 2026)
+function surpriseBlock(list, when) {
+  if (!list.length) return `<h3>Surprise me picks</h3><p class="muted">Nothing picked ${esc(when)} yet.</p>`;
+  const d = x => new Date(x + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  return `<h3>Surprise me picks <span class="muted small">(${list.reduce((a, r) => a + r.count, 0)} in total)</span></h3><ol>${list.map(r =>
+    `<li>${esc(r.title)} <span class="muted">– ${esc(r.artist)}${r.year ? ' (' + r.year + ')' : ''} · ${d(r.day)}${r.count > 1 ? ' · ' + r.count + ' times' : ''}</span></li>`).join('')}</ol>`;
+}
 async function loadVisits(days = 30, attempt = 1) {
   $('visitBody').textContent = attempt > 1 ? 'Still loading – the database was asleep, waking it up…' : 'Loading…';
   try {
@@ -82,6 +89,7 @@ async function loadVisits(days = 30, attempt = 1) {
          ${guessBlock(v.guess, today, when)}
          <div id="voteStats"></div>
          <h3>Buttons pressed${today ? ' ' + when : ''}</h3>${(v.clicks || []).length ? '<ol>' + v.clicks.map(c => `<li>${esc(c.Name)} <span class="muted">${isY ? c.Count + ' yesterday' : today ? c.Today + ' today' : `${c.Count} in this period · ${c.Last7} in the last 7 days · ${c.Today} today`}</span></li>`).join('') + '</ol>' : `<p class="muted">Nobody has pressed Surprise me ${today ? when : 'in this period'}.</p>`}
+         ${surpriseBlock(v.surprises || [], today ? when : 'in this period')}
          <div class="vcols"><div><h3>Pages</h3>${list(v.pages, 'Path')}</div><div><h3>Came from</h3>${list(v.refs.map(r => /^gigsintoon\.(com|net)$/.test(r.RefHost || '') ? { ...r, RefHost: 'typed ' + r.RefHost + ' (your own address)' } : r), 'RefHost')}</div>
            <div><h3>Where visitors are</h3>${places(v.places || [])}<p class="muted small">Worked out from each visitor's clock setting (time zone), so it's the region rather than an exact town.</p></div></div>`
       : `<p>No visits counted ${today ? when : 'in this period'}${isY ? '' : ' yet'}.</p>`;
