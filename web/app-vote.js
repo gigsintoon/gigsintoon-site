@@ -28,7 +28,7 @@ async function showVote() {
     votePick = d.voted; voteOpen = null;
     handles = d.handles || {};
     const w = VOTE_WORD[d.type] || ['release', 'releases'];
-    setMeta(`Vote: ${w[1][0].toUpperCase() + w[1].slice(1)} of ${d.year}`, `Vote for your favourite of four randomly selected ${w[1]} from ${d.year}, from the Gigs in toon collection. New vote every Monday.`);
+    setMeta(`This week's vote – ${w[1][0].toUpperCase() + w[1].slice(1)} from ${d.year}`, `Vote for your favourite of four randomly selected ${w[1]} from ${d.year}, from the Gigs in toon collection. New vote every Monday.`);
     drawVote();
     loadPastVotes();
   } catch (e) {
@@ -42,7 +42,7 @@ function drawVote() {
   const byId = Object.fromEntries(d.entries.map(x => [x.ReleaseId, x]));
   const owner = isAdmin && !asVisitor && !d.live ? '<p class="votehidden">Only you can see this page – it isn\'t live yet.</p>' : '';
   let html = `${owner}<div class="votekicker">VOTE OF THE WEEK · WEEK ${d.weekNo}</div>
-    <h1 class="votetitle">${esc(w[1][0].toUpperCase() + w[1].slice(1))} of ${d.year}</h1>`;
+    <h1 class="votetitle">This week's vote – ${esc(w[1][0].toUpperCase() + w[1].slice(1))} from ${d.year}</h1>`;
 
   if (d.open && d.voted == null) {
     html += `<p class="voteintro">Four randomly selected ${esc(w[1])} from my collection, all released in ${d.year}. Which one's your favourite?</p>
