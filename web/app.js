@@ -19,6 +19,7 @@ async function showSurprise() {
     const rel = data.releases.find(x => x.ReleaseId === r.ReleaseId);
     if (!rel) { $('surpriseBody').innerHTML = '<p class="empty">Could not load that one – try again.</p>'; return; }
     $('surpriseBody').innerHTML = `<div class="surprise">${releaseCard(rel, { showDate: true })}</div>`;
+    if (!noCount) try { fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ surprise: { id: rel.ReleaseId, title: rel.Title, artist: rel.Artist, year: rel.ReleaseYear } }) }); } catch { /* ignore */ }   // what it landed on (visitors page)
     const date = new Date(Date.UTC(ukToday().getUTCFullYear(), r.Month - 1, r.Day));
     $('surpriseDay').textContent = `See everything from ${ordinal(r.Day)} ${MONTHS[r.Month - 1]}`;
     $('surpriseDay').hidden = false;
