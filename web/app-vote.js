@@ -193,13 +193,17 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && voteOpen != null && !$('voteView').hidden) { voteOpen = null; drawVote(); loadPastVotes(); }
 });
 
-// The Vote link in the menu appears once the vote is live (remembered for the visit)
+// The Weekly vote link is always in the menu (30 Nov 2026): it shows the open vote, or the latest results once voting closes.
+// While a vote is open, a banner at the top of the On this day page points people to it.
 (async () => {
-  let live = null;
-  try { live = sessionStorage.getItem('voteLive') === '1' ? '1' : null; } catch { /* ignore */ }
-  if (live == null) {
-    try { live = (await (await fetch('/api/vote?status=1')).json()).live ? '1' : '0'; if (live === '1') sessionStorage.setItem('voteLive', live); } catch { live = '0'; }   // only remember "live", so the link appears as soon as a vote opens
-  }
-  const a = document.getElementById('navVote');
-  if (a && (live === '1' || (isAdmin && !asVisitor))) a.hidden = false;
+  const b = document.getElementById('voteBanner');
+  if (!b) return;
+  try {
+    const d = await (await fetch('/api/vote')).json();
+    if (!d || !d.open || !d.year) return;
+    const w = VOTE_WORD[d.type] || ['release', 'releases'];
+    b.innerHTML = `<span class="vbicon">🗳️</span><span class="vbtext"><b>Vote of the week is open:</b> ${esc(w[1][0].toUpperCase() + w[1].slice(1))} from ${esc(String(d.year))} – have your say!</span><span class="vbgo">Vote ›</span>`;
+    b.hidden = false;
+    b.addEventListener('click', e => { if (!e.ctrlKey && !e.metaKey) { e.preventDefault(); showVote(); } });
+  } catch { /* no banner */ }
 })();
