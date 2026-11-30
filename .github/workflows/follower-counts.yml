@@ -1,16 +1,37 @@
-# Weekly follower counts read from GitHub's servers (Michael's laptop is usually off at midnight on Sundays).
-# Prints what each public source returns; used by the Sunday follower-log task.
-name: follower-counts
+name: Weekly follower counts
+# Records the X and Bluesky follower totals on the site's admin Followers page every Sunday at midnight UK time,
+# without Michael's laptop (added 30 Nov 2026). X comes from the public FxTwitter API (it answers GitHub's servers);
+# Bluesky is fetched by the site itself. Instagram blocks both, so that one is read later on Sunday from the laptop
+# by a Claude scheduled task (or entered by hand).
+# GitHub runs schedules in UTC: 23:00 Sat (= midnight in British Summer Time) and 00:00 Sun (= midnight GMT);
+# the job only records when it's Sunday 00:00-05:59 in London (schedules can start late).
 on:
+  schedule:
+    - cron: '0 23 * * 6'
+    - cron: '0 0 * * 0'
   workflow_dispatch:
+    inputs:
+      force:
+        description: 'Record now even if it is not Sunday night (1 = yes)'
+        required: false
+        default: '0'
 jobs:
-  probe:
+  record:
     runs-on: ubuntu-latest
     steps:
-      - name: Read public counts
+      - uses: actions/checkout@v4
+      - name: Read and save the counts
+        env:
+          REPORT_KEY: ${{ secrets.REPORT_KEY }}
+          FORCE: ${{ github.event.inputs.force }}
         run: |
+          DOW=$(TZ=Europe/London date +%u); HR=$(TZ=Europe/London date +%H); WEEK=$(TZ=Europe/London date +%F)
+          if [ "$FORCE" != "1" ] && { [ "$DOW" != "7" ] || [ "$HR" -gt 5 ]; }; then echo "Not Sunday night in London ($WEEK $HR:00) - nothing to do."; exit 0; fi
           UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
-          echo "== fxtwitter"; curl -s -m 20 -A "$UA" https://api.fxtwitter.com/gigsintoon | head -c 600; echo
-          echo "== vxtwitter"; curl -s -m 20 -A "$UA" https://api.vxtwitter.com/gigsintoon | head -c 600; echo
-          echo "== instagram api"; curl -s -m 20 -A "$UA" -H 'x-ig-app-id: 936619743392459' 'https://i.instagram.com/api/v1/users/web_profile_info/?username=gigsintoon' | head -c 300; echo
-          echo "== instagram page"; curl -s -m 20 -A "$UA" -H 'Accept-Language: en-GB' https://www.instagram.com/gigsintoon/ | grep -o 'content="[0-9,.KM]* Followers, [0-9,.KM]* Following, [0-9,.KM]* Posts' | head -1
+          curl -s -m 30 --retry 3 --retry-delay 20 -A "$UA" https://api.fxtwitter.com/gigsintoon -o x.json || true
+          python3 .github/scripts/follower_body.py "$WEEK" > body.json
+          cat body.json
+          curl -sS -m 120 --retry 2 --retry-delay 20 -H "x-report-key: $REPORT_KEY" -H 'Content-Type: application/json' \
+            --data-binary @body.json "https://www.gigsintoon.co.uk/api/nightly/owner" -o out.json -w "HTTP %{http_code}\n"
+          python3 -m json.tool out.json
+          python3 -c 'import json; r=json.load(open("out.json"))["results"][0]["body"]; print("Saved:", r.get("saved"), "Notes:", r.get("notes")); assert "x" in r.get("saved", []) and "bluesky" in r.get("saved", []), "X or Bluesky missing"'
