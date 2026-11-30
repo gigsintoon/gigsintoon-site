@@ -15,6 +15,37 @@ async function blueskyCounts() {
   return { followers: d.followersCount, following: d.followsCount, posts: d.postsCount };
 }
 
+// X and Instagram without a signed-in browser (30 Nov 2026: Michael's laptop is usually off at midnight on a Sunday).
+// Each tries a few public sources; whichever answers first with a whole number is used, and the source is recorded.
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+async function tryJson(url, headers = {}) {
+  const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json', ...headers }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+async function xCounts() {
+  const errs = [];
+  try { const d = await tryJson('https://api.fxtwitter.com/gigsintoon'); const u = d.user || {};
+    if (Number.isInteger(u.followers)) return { followers: u.followers, following: u.following, posts: u.tweets, source: 'FxTwitter (public)' }; errs.push('fxtwitter: no count'); } catch (e) { errs.push('fxtwitter: ' + e.message); }
+  try { const d = await tryJson('https://api.vxtwitter.com/gigsintoon');
+    if (Number.isInteger(d.followers_count)) return { followers: d.followers_count, following: d.following_count, posts: d.tweet_count, source: 'vxTwitter (public)' }; errs.push('vxtwitter: no count'); } catch (e) { errs.push('vxtwitter: ' + e.message); }
+  try { const d = await tryJson('https://cdn.syndication.twimg.com/widgets/followbutton/info.json?screen_names=gigsintoon');
+    if (Array.isArray(d) && d[0] && Number.isInteger(d[0].followers_count)) return { followers: d[0].followers_count, source: 'X follow button (public)' }; errs.push('syndication: no count'); } catch (e) { errs.push('syndication: ' + e.message); }
+  throw new Error(errs.join('; '));
+}
+async function instagramCounts() {
+  const errs = [];
+  try { const d = await tryJson('https://i.instagram.com/api/v1/users/web_profile_info/?username=gigsintoon', { 'x-ig-app-id': '936619743392459' });
+    const u = d.data && d.data.user;
+    if (u && u.edge_followed_by) return { followers: u.edge_followed_by.count, following: u.edge_follow && u.edge_follow.count, posts: u.edge_owner_to_timeline_media && u.edge_owner_to_timeline_media.count, source: 'Instagram profile (public)' };
+    errs.push('web_profile_info: no count'); } catch (e) { errs.push('web_profile_info: ' + e.message); }
+  try { const r = await fetch('https://www.instagram.com/gigsintoon/', { headers: { 'User-Agent': UA, 'Accept-Language': 'en-GB' }, signal: AbortSignal.timeout(15000) });
+    const h = await r.text(); const m = h.match(/content="([\d,.]+) Followers, ([\d,.]+) Following, ([\d,.]+) Posts/i);
+    if (m && !/[KM]/i.test(m[1])) return { followers: num(m[1]), following: num(m[2]), posts: num(m[3]), source: 'Instagram page (public)' };
+    errs.push('page: ' + (r.ok ? 'no count' : 'HTTP ' + r.status)); } catch (e) { errs.push('page: ' + e.message); }
+  throw new Error(errs.join('; '));
+}
+
 // GET  /api/manage/followers            -> { weeks: [{ week, x:{followers,following,posts,source,recordedAt}, bluesky:{…}, instagram:{…} }] } newest first
 // POST /api/manage/followers  body: { week?: 'YYYY-MM-DD' (defaults to today, UK), source?, fetchBluesky?: true,
 //                                     counts: { x: { followers, following, posts }, bluesky: {…}, instagram: {…} } }
@@ -30,7 +61,10 @@ app.http('followers', {
         const week = /^\d{4}-\d{2}-\d{2}$/.test(b.week || '') ? b.week : ukDay();
         const counts = { ...(b.counts || {}) };
         const notes = [];
-        if (b.fetchBluesky) { try { counts.bluesky = { ...(await blueskyCounts()), source: 'Bluesky public API' }; } catch (e) { notes.push('Bluesky fetch failed: ' + e.message); } }
+        if (b.fetchBluesky || b.fetchAll) { try { counts.bluesky = { ...(await blueskyCounts()), source: 'Bluesky public API' }; } catch (e) { notes.push('Bluesky fetch failed: ' + e.message); } }
+        if ((b.fetchX || b.fetchAll) && !(counts.x && counts.x.followers != null)) { try { counts.x = await xCounts(); } catch (e) { notes.push('X fetch failed: ' + e.message); } }
+        if ((b.fetchInstagram || b.fetchAll) && !(counts.instagram && counts.instagram.followers != null)) { try { counts.instagram = await instagramCounts(); } catch (e) { notes.push('Instagram fetch failed: ' + e.message); } }
+        if (b.dry) return json({ ok: true, dry: true, week, counts, notes });
         const saved = [];
         for (const p of PLATFORMS) {
           const c = counts[p];
