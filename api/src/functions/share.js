@@ -172,9 +172,12 @@ async function cardImage(kind, key) {
   const vinyl = img ? '' : `<circle cx="${X + S / 2}" cy="${Y + S / 2}" r="${S / 2 - 10}" fill="#1b1d21"/>` +
     [200, 180, 160, 140, 120].map(r => `<circle cx="${X + S / 2}" cy="${Y + S / 2}" r="${r}" fill="none" stroke="#24262b" stroke-width="2"/>`).join('') +
     `<circle cx="${X + S / 2}" cy="${Y + S / 2}" r="80" fill="#f2b134"/><circle cx="${X + S / 2}" cy="${Y + S / 2}" r="9" fill="#111214"/>`;
-  const badge = MILESTONE(years) ? `<circle cx="${X + S - 30}" cy="${Y + 30}" r="66" fill="#f2b134" stroke="#111214" stroke-width="7"/>
-    <text x="${X + S - 30}" y="${Y + 40}" text-anchor="middle" ${F} font-size="54" font-weight="800" fill="#111214">${years}</text>
-    <text x="${X + S - 30}" y="${Y + 68}" text-anchor="middle" ${F} font-size="18" font-weight="800" fill="#111214">YEARS AGO</text>` : '';
+  // Milestone badge (bigger since 30 Nov 2026 so "YEARS / AGO" fits comfortably inside the circle)
+  const bx = X + S - 38, by = Y + 38;
+  const badge = MILESTONE(years) ? `<circle cx="${bx}" cy="${by}" r="84" fill="#f2b134" stroke="#111214" stroke-width="7"/>
+    <text x="${bx}" y="${by + 12}" text-anchor="middle" ${F} font-size="60" font-weight="800" fill="#111214">${years}</text>
+    <text x="${bx}" y="${by + 38}" text-anchor="middle" ${F} font-size="19" font-weight="800" letter-spacing="1" fill="#111214">YEARS</text>
+    <text x="${bx}" y="${by + 60}" text-anchor="middle" ${F} font-size="19" font-weight="800" letter-spacing="1" fill="#111214">AGO</text>` : '';
   const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${vinyl}
     <rect x="${X - 2}" y="${Y - 2}" width="${S + 3}" height="${S + 3}" fill="none" stroke="#f2b134" stroke-width="3"/>${badge}
     <text x="${X}" y="52" ${F} font-size="28" font-weight="700" fill="#f2b134">gigsintoon.co.uk</text>
