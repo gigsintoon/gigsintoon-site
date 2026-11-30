@@ -1,0 +1,16 @@
+# Weekly follower counts read from GitHub's servers (Michael's laptop is usually off at midnight on Sundays).
+# Prints what each public source returns; used by the Sunday follower-log task.
+name: follower-counts
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read public counts
+        run: |
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+          echo "== fxtwitter"; curl -s -m 20 -A "$UA" https://api.fxtwitter.com/gigsintoon | head -c 600; echo
+          echo "== vxtwitter"; curl -s -m 20 -A "$UA" https://api.vxtwitter.com/gigsintoon | head -c 600; echo
+          echo "== instagram api"; curl -s -m 20 -A "$UA" -H 'x-ig-app-id: 936619743392459' 'https://i.instagram.com/api/v1/users/web_profile_info/?username=gigsintoon' | head -c 300; echo
+          echo "== instagram page"; curl -s -m 20 -A "$UA" -H 'Accept-Language: en-GB' https://www.instagram.com/gigsintoon/ | grep -o 'content="[0-9,.KM]* Followers, [0-9,.KM]* Following, [0-9,.KM]* Posts' | head -1
