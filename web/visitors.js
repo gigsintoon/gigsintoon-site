@@ -32,6 +32,21 @@ function guessBlock(g, today, when = 'today') {
   const days7 = (g.last7 || []).filter(d => d.tries).map(d => `<li>${new Date(d.day + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })} <span class="muted">${ppl(d.correct)} right · ${d.tries} guess${d.tries === 1 ? "" : "es"}</span></li>`).join('');
   return `<h3>Guess the cover</h3>${todayLine}<p>In this period: <b>${ppl(g.period.correct)}</b> got it right <span class="muted">· ${g.period.tries} guesses over ${g.period.days} day${g.period.days === 1 ? '' : 's'}</span></p>${days7 ? '<ol>' + days7 + '</ol>' : ''}`;
 }
+// This week's vote: running totals (only Micky sees them while voting is open) – added 30 Nov 2026
+async function loadVoteStats() {
+  const box = $('voteStats');
+  if (!box) return;
+  try {
+    const d = await fetch('/api/vote?results=1', { cache: 'no-store' }).then(r => r.ok ? r.json() : null);
+    if (!d || !d.entries || !d.entries.length) { box.innerHTML = ''; return; }
+    const word = { Album: 'Albums', Single: 'Singles', EP: 'EPs' }[d.type] || 'Releases';
+    const byId = Object.fromEntries(d.entries.map(e => [e.ReleaseId, e]));
+    const res = d.results || [], total = d.total || 0;
+    const rows = res.map(r => { const e = byId[r.id] || {}; return `<li>${esc(e.Title || '')} <span class="muted">– ${esc(e.Artist || '')} · <b>${r.votes}</b> vote${r.votes === 1 ? '' : 's'} (${r.pct}%)</span></li>`; }).join('');
+    box.innerHTML = `<h3>This week's vote – ${word} from ${d.year} <span class="muted small">(week ${d.weekNo}, ${d.open ? 'open until Saturday 6pm' : 'closed'})</span></h3>
+      <p><b>${total}</b> vote${total === 1 ? '' : 's'} so far</p>${rows ? '<ol>' + rows + '</ol>' : '<p class="muted">No votes yet.</p>'}`;
+  } catch { box.innerHTML = ''; }
+}
 async function loadVisits(days = 30, attempt = 1) {
   $('visitBody').textContent = attempt > 1 ? 'Still loading – the database was asleep, waking it up…' : 'Loading…';
   try {
@@ -65,10 +80,12 @@ async function loadVisits(days = 30, attempt = 1) {
          <h3>Last 7 days</h3>${week7(v.last7 || [])}
          ${today ? '' : `<h3>Every day in this period</h3><div class="vbars">${bars}</div>`}
          ${guessBlock(v.guess, today, when)}
+         <div id="voteStats"></div>
          <h3>Buttons pressed${today ? ' ' + when : ''}</h3>${(v.clicks || []).length ? '<ol>' + v.clicks.map(c => `<li>${esc(c.Name)} <span class="muted">${isY ? c.Count + ' yesterday' : today ? c.Today + ' today' : `${c.Count} in this period · ${c.Last7} in the last 7 days · ${c.Today} today`}</span></li>`).join('') + '</ol>' : `<p class="muted">Nobody has pressed Surprise me ${today ? when : 'in this period'}.</p>`}
          <div class="vcols"><div><h3>Pages</h3>${list(v.pages, 'Path')}</div><div><h3>Came from</h3>${list(v.refs.map(r => /^gigsintoon\.(com|net)$/.test(r.RefHost || '') ? { ...r, RefHost: 'typed ' + r.RefHost + ' (your own address)' } : r), 'RefHost')}</div>
            <div><h3>Where visitors are</h3>${places(v.places || [])}<p class="muted small">Worked out from each visitor's clock setting (time zone), so it's the region rather than an exact town.</p></div></div>`
       : `<p>No visits counted ${today ? when : 'in this period'}${isY ? '' : ' yet'}.</p>`;
+    loadVoteStats();
   } catch {
     // Signed out? The site then sends the request off to the Microsoft sign-in page, which shows up here as a failed request.
     const me = await fetch('/api/me', { cache: 'no-store' }).then(x => x.json()).catch(() => null);
