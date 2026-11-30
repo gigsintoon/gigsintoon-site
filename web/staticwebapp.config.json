@@ -83,6 +83,19 @@
       ]
     },
     {
+      "route": "/admin/followers",
+      "rewrite": "/followers.html",
+      "allowedRoles": [
+        "owner"
+      ]
+    },
+    {
+      "route": "/followers.*",
+      "allowedRoles": [
+        "owner"
+      ]
+    },
+    {
       "route": "/admin/visitors",
       "rewrite": "/visitors.html",
       "allowedRoles": [
