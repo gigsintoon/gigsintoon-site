@@ -138,9 +138,9 @@ async function cardImage(kind, key) {
     const v = await api('/api/vote');
     if (!v || !(v.entries || []).length) return null;
     const word = { Album: 'Albums', Single: 'Singles', EP: 'EPs' }[v.type] || 'Releases';
-    pill = 'VOTE OF THE WEEK';
+    pill = "THIS WEEK'S VOTE";
     if (key === 'open') {
-      head = `${word} of ${v.year}`; sub = 'Which one gets your vote?'; meta = 'Voting closes Saturday at 6pm';
+      head = `${word} from ${v.year}`; sub = 'Which one gets your vote?'; meta = 'Voting closes Saturday at 6pm';
       quad = v.entries.slice(0, 4).map(e => e.CoverUrl).filter(Boolean);
     } else {
       const win = (v.winners || []).map(id => v.entries.find(e => e.ReleaseId === id)).filter(Boolean);
@@ -149,7 +149,7 @@ async function cardImage(kind, key) {
       img = win[0].CoverUrl;
       head = win.length > 1 ? "It's a tie!" : 'The winner is…';
       sub = win.map(w => `${w.Title} – ${w.Artist}`).join(' / ');
-      meta = `${word} of ${v.year}` + (res.pct != null && win.length === 1 ? ` · ${res.pct}% of ${v.total} vote${v.total === 1 ? '' : 's'}` : '');
+      meta = `${word} from ${v.year}` + (res.pct != null && win.length === 1 ? ` · ${res.pct}% of ${v.total} vote${v.total === 1 ? '' : 's'}` : '');
       if (win.length > 1) quad = win.slice(0, 4).map(w => w.CoverUrl).filter(Boolean);
     }
   } else return null;
