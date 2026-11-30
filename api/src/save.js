@@ -116,7 +116,7 @@ async function releaseImages(request, context) {
     const rows = [];
     for (const r of (Array.isArray(body) ? body : [body])) (r.images || []).forEach((img, i) => {
       const path = cleanPath(img.path);
-      if (path) rows.push({ band: r.band, title: r.title, date: String(r.date || '').slice(0, 10), kind: img.kind || 'Cover', path, url: MEDIA() + urlPath(path), order: img.order || i + 1 });
+      if (path) rows.push({ band: r.band, title: r.title, date: String(r.date || '').slice(0, 10), kind: img.kind || 'Cover', path, url: MEDIA() + urlPath(path), order: img.order || i + 1, replace: !!r.replace });
     });
     const out = await M.change(['Bands', 'Releases', 'Images'], t => {
       let linked = 0;
@@ -130,7 +130,19 @@ async function releaseImages(request, context) {
         if (have) Object.assign(have, vals);
         else t.Images.push(newRow(t, 'Images', { ImageId: nextId(t.Images, 'ImageId'), ReleaseId: rel.ReleaseId, GigId: null, BlobPath: j.path, ...vals, CreatedAt: nowIso() }));
       }
-      return { Sent: rows.length, Linked: linked };
+      // replace: true (30 Nov 2026) – the images sent become the release's only images, so a wrong cover can be swapped
+      // for a new file name (browsers keep old pictures cached by address, so overwriting the same file isn't enough)
+      let removed = 0;
+      for (const j of rows.filter(x => x.replace)) {
+        const b = bandByName(t, j.band);
+        const rel = b && t.Releases.find(x => x.BandId === b.BandId && same(x.Title, j.title) && d10(x.ReleaseDate) === j.date);
+        if (!rel) continue;
+        const keep = rows.filter(x => x.replace && x.band === j.band && x.title === j.title && x.date === j.date).map(x => x.path);
+        const before = t.Images.length;
+        t.Images = t.Images.filter(i => i.ReleaseId !== rel.ReleaseId || keep.some(k => same(i.BlobPath, k)));
+        removed += before - t.Images.length;
+      }
+      return { Sent: rows.length, Linked: linked, Removed: removed };
     }, 'release-images');
     return json({ ok: true, ...out });
   } catch (err) { return failDetail(context, err); }
