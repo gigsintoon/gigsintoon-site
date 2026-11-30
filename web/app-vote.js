@@ -75,9 +75,11 @@ function drawVote() {
         <p class="muted small">${d.open ? 'The winner is announced on Saturday at 6pm.' : 'A new vote opens on Monday – it could be albums, singles or EPs from any year.'}</p>`;
     }
     html += `<h2 class="voteh">This week's ${esc(w[1])}</h2><p class="muted small" style="margin-top:-4px">Tap a cover to read about it.</p><div class="votegrid">${d.entries.map(x => voteCard(x, w)).join('')}</div>`;
+    // Share text (30 Nov 2026): names the week, e.g. "week 49 of 2026"
+    const shareText = `I've voted in the Gigs in toon weekly vote – week ${d.weekNo} of ${String(d.week || '').slice(0, 4) || new Date().getFullYear()}: ${w[1]} from ${d.year}. Pick yours 👉 https://www.gigsintoon.co.uk/?page=vote`;
     if (d.open) html += `<div class="voteshare"><div class="t">Get your mates voting</div><div class="row">
-      <a href="https://x.com/intent/post?text=${encodeURIComponent(`I've voted in this week's Gigs in toon vote – ${w[1]} of ${d.year}. Pick yours 👉 https://www.gigsintoon.co.uk/?page=vote`)}" target="_blank" rel="noopener">X</a>
-      <a href="https://bsky.app/intent/compose?text=${encodeURIComponent(`I've voted in this week's Gigs in toon vote – ${w[1]} of ${d.year}. Pick yours 👉 https://www.gigsintoon.co.uk/?page=vote`)}" target="_blank" rel="noopener">Bluesky</a>
+      <a href="https://x.com/intent/post?text=${encodeURIComponent(shareText)}" target="_blank" rel="noopener">X</a>
+      <a href="https://bsky.app/intent/compose?text=${encodeURIComponent(shareText)}" target="_blank" rel="noopener">Bluesky</a>
       <button type="button" id="voteCopy">Copy link</button></div></div>`;
   }
   html += `<div class="votehow"><div class="t">How it works</div>
