@@ -1,6 +1,6 @@
 const { app } = require('@azure/functions');
 const {
-  sql, query, json, fail, store, isOwner, prelaunch, prelaunchResponse, crypto, cat, fc, S, sharp, fetchImage, blurred, VISIBLE, ukWeek, ukDay, DAILY_FROM, guessPeriod, ukHour, dayBefore, puzzleFor, isRight, signTok, readTok, cleanName, BAD_NAME, boardTop, tallyFor, bumpTally, scoresFor, addScore, removeScore, resetDay, puzzleCached, thumbCache, MEDIA_PREFIX
+  json, fail, store, isOwner, prelaunch, prelaunchResponse, crypto, cat, fc, S, sharp, fetchImage, blurred, ukWeek, ukDay, DAILY_FROM, guessPeriod, ukHour, dayBefore, puzzleFor, isRight, signTok, readTok, cleanName, BAD_NAME, boardTop, tallyFor, bumpTally, scoresFor, addScore, removeScore, resetDay, puzzleCached, thumbCache, MEDIA_PREFIX
 } = require('../shared-releases');
 
 app.http('guess', {
@@ -107,15 +107,7 @@ app.http('roundup', {
     } catch (e) { context.warn('roundup cache read failed: ' + e.message); }
     try {
       const snap = await cat.use(request);
-      const fromCopy = snap ? fc.roundup(snap, month, day) : null;
-      const rows = fromCopy ? fromCopy.rows : await query(
-        `SELECT TOP 36 (SELECT TOP 1 i.PublicUrl FROM music.Images i WHERE i.ReleaseId = r.ReleaseId ORDER BY i.SortOrder, i.ImageId) AS Url
-           FROM music.Releases r JOIN music.Bands b ON b.BandId = r.BandId
-          WHERE r.ReleaseMonth = @m AND r.ReleaseDay = @d AND ${VISIBLE}
-            AND EXISTS (SELECT 1 FROM music.Images i WHERE i.ReleaseId = r.ReleaseId)
-          ORDER BY r.ReleaseYear DESC`, { m: [sql.Int, month], d: [sql.Int, day] });
-      const [{ N }] = fromCopy ? [{ N: fromCopy.N }] : await query(`SELECT COUNT(*) AS N FROM music.Releases r JOIN music.Bands b ON b.BandId = r.BandId WHERE r.ReleaseMonth = @m AND r.ReleaseDay = @d AND ${VISIBLE}`,
-        { m: [sql.Int, month], d: [sql.Int, day] });
+      const { rows, N } = fc.roundup(snap, month, day);
       if (!rows.length) return { status: 404 };
       const S = 1080, head = 150, foot = 70;
       const cols = Math.ceil(Math.sqrt(rows.length)), rowsN = Math.ceil(rows.length / cols);

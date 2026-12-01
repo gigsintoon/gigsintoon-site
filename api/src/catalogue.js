@@ -1,16 +1,9 @@
-// Moving off SQL, step 2: read the public pages' data from the nightly storage copy instead of SQL.
-//
-// The overnight run copies every music.* table to the private "catalogue" container (step 1, functions/export.js).
-// This file loads the latest good copy into memory and indexes it, so the public pages can be answered without
-// waking the database. Which source the pages use is a switch kept in storage ("data-source": "sql" or "catalogue"),
-// so it can be flipped (and flipped back) without a deploy. While the switch is on "sql" nothing here is used,
-// except by the side-by-side check (GET /api/manage/compare), which answers each page both ways and compares them.
-//
-// Safety: if the copy can't be read, or is older than the last change made to the database, the pages use SQL.
+// Reads the site's catalogue from the private "catalogue" container in Azure Storage (master/latest.json points at
+// the current file for each table) into memory and indexes it, so the public pages can be answered quickly.
+// (Before Nov 2026 these tables lived in an Azure SQL database; the names still match its music.* tables.)
 const { BlobServiceClient } = require('@azure/storage-blob');
 const zlib = require('zlib');
-const store = require('./store');
-const { isOwner, isRunner } = require('./auth');
+const { isOwner } = require('./auth');
 
 const TABLES = ['Bands', 'Releases', 'Images', 'Gigs', 'GigBands', 'Venues', 'ReleaseLinks', 'Remembering', 'FavouriteYears', 'FavouriteAlbums'];
 
@@ -19,7 +12,6 @@ function container() {
   if (!containerP) containerP = Promise.resolve(BlobServiceClient.fromConnectionString(process.env.STORAGE_CONNECTION_STRING).getContainerClient('catalogue'));
   return containerP;
 }
-const readJson = async path => JSON.parse((await (await container()).getBlobClient(path).downloadToBuffer()).toString('utf8'));
 
 // ---------- loading ----------
 // latest.json is checked on every use (one small read); the tables are only re-read when it has changed.
@@ -70,49 +62,11 @@ function build(t) {
   return s;
 }
 
-// ---------- which source ----------
-const forced = new WeakMap();            // requests made by the side-by-side check
-function force(request, source) { forced.set(request, source); }
-const isForced = request => forced.has(request);
-let switchCache = { v: null, at: 0 };
-async function switchSetting() {
-  if (switchCache.v && Date.now() - switchCache.at < 60000) return switchCache.v;
-  const v = (await store.getStale('data-source').catch(() => undefined)) === 'catalogue' ? 'catalogue' : 'sql';
-  switchCache = { v, at: Date.now() };
-  return v;
-}
-async function setSwitch(v) {
-  await store.setCached('data-source', 's', v === 'catalogue' ? 'catalogue' : 'sql');
-  switchCache = { v: v === 'catalogue' ? 'catalogue' : 'sql', at: Date.now() };
-}
-// The time of the last change made to the database (the save wrapper records it whenever a save reaches SQL)
-let changeCache = { v: 0, at: 0 };
-async function lastChange() {
-  if (Date.now() - changeCache.at < 30000) return changeCache.v;
-  const v = Number(await store.getStale('db-changed').catch(() => 0)) || 0;
-  changeCache = { v, at: Date.now() };
-  return v;
-}
-async function noteChange() {
-  const now = Date.now();
-  changeCache = { v: now, at: now };
-  await store.setCached('db-changed', 's', now);
-}
-// The loaded copy, or null if this request should use SQL
-async function use(request) {
-  const f = forced.get(request);
-  if (f === 'sql') return null;
-  if (f !== 'catalogue' && (await switchSetting()) !== 'catalogue' && !(await require('./master').on())) return null;
-  try {
-    const s = await load();
-    // never answer from a copy that's older than the last change to the database
-    if (Date.parse(s.manifest.finishedAt) < await lastChange()) return null;
-    return s;
-  } catch { return null; }
-}
+// The loaded copy for a request (throws if it can't be read, so the request shows an error instead of wrong data)
+async function use(request) { void request; return load(); }
 
-// ---------- matching SQL's behaviour ----------
-// The database compares text without regard to case (but with accents), and ignores trailing spaces.
+// ---------- matching the old database's behaviour ----------
+// The database compared text without regard to case (but with accents), and ignores trailing spaces.
 const coll = new Intl.Collator('en', { sensitivity: 'accent' });
 // (and, like the database's "word sort", it skips apostrophes and hyphens when ordering: The Killers before The K's)
 const wordSort = t => String(t).replace(/['’-]/g, '');
@@ -121,4 +75,4 @@ const eqText = (a, b) => a != null && b != null && coll.compare(String(a).replac
 const ukDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
 const d10 = v => (v == null ? null : String(v).slice(0, 10));
 
-module.exports = { forget, load, use, force, isForced, switchSetting, setSwitch, noteChange, sortBy, coll, cmp, eqText, ukDay, d10, isOwner };
+module.exports = { forget, load, use, sortBy, coll, cmp, eqText, ukDay, d10, isOwner };

@@ -1,4 +1,4 @@
-// Moving off SQL, step 3: the storage copy becomes the master. Saves change it directly.
+// The site's master catalogue, kept in Azure Storage (it replaced the Azure SQL database in Nov 2026). Saves change it directly.
 //
 // Layout (private container "catalogue"):
 //   master/latest.json                 the manifest: which file holds each table now (+ finishedAt = time of the last change)
@@ -8,9 +8,7 @@
 // latest.json at them - only if latest.json hasn't changed meanwhile (otherwise it starts again), so two saves at
 // once can't lose each other's changes.
 //
-// Which store the admin saves go to is the switch "write-target" ("sql" | "storage"), kept in the cache container.
-// Every save made while it's on "storage" is also written to a journal (cache container, journal/), so if we ever
-// need to go back to SQL the same saves can be replayed into it by the overnight run (POST /api/manage/write-target).
+// Every save is also written to a journal (cache container, journal/): a record of what changed and when.
 const { BlobServiceClient } = require('@azure/storage-blob');
 const zlib = require('zlib');
 const crypto = require('crypto');
@@ -22,21 +20,6 @@ function container() {
   return containerP;
 }
 const fingerprint = rows => crypto.createHash('sha256').update(JSON.stringify(rows)).digest('hex');
-
-// ---------- the switch ----------
-let wt = { v: null, at: 0 };
-async function target() {
-  if (wt.v && Date.now() - wt.at < 30000) return wt.v;
-  const v = (await store.getStale('write-target').catch(() => undefined)) === 'storage' ? 'storage' : 'sql';
-  wt = { v, at: Date.now() };
-  return v;
-}
-const on = async () => (await target()) === 'storage';
-async function setTarget(v) {
-  v = v === 'storage' ? 'storage' : 'sql';
-  await store.setCached('write-target', 's', v);
-  wt = { v, at: Date.now() };
-}
 
 // ---------- reading ----------
 async function manifest() {
@@ -115,36 +98,14 @@ const coll = new Intl.Collator('en', { sensitivity: 'accent' });
 const same = (a, b) => a != null && b != null && coll.compare(String(a).replace(/ +$/, ''), String(b).replace(/ +$/, '')) === 0;
 const d10 = v => (v == null ? null : String(v).slice(0, 10));
 
-// ---------- journal (for going back to SQL) ----------
+// ---------- journal (a record of every save) ----------
 async function journalAdd(item) {
   const name = `journal/${new Date().toISOString().replace(/[-:.]/g, '')}-${crypto.randomBytes(3).toString('hex')}.json`;
   const s = JSON.stringify({ ...item, savedAt: new Date().toISOString() });
   const c = BlobServiceClient.fromConnectionString(process.env.STORAGE_CONNECTION_STRING).getContainerClient('cache');
   await c.getBlockBlobClient(name).upload(s, Buffer.byteLength(s), { blobHTTPHeaders: { blobContentType: 'application/json' } });
 }
-async function journalToQueue() {
-  const c = BlobServiceClient.fromConnectionString(process.env.STORAGE_CONNECTION_STRING).getContainerClient('cache');
-  const names = [];
-  for await (const b of c.listBlobsFlat({ prefix: 'journal/' })) names.push(b.name);
-  names.sort();
-  let moved = 0;
-  for (const n of names) {
-    const item = JSON.parse((await c.getBlockBlobClient(n).downloadToBuffer()).toString());
-    const q = 'queue/' + n.slice('journal/'.length);
-    const s = JSON.stringify(item);
-    await c.getBlockBlobClient(q).upload(s, Buffer.byteLength(s), { blobHTTPHeaders: { blobContentType: 'application/json' } });
-    await c.getBlockBlobClient(n).deleteIfExists();
-    moved++;
-  }
-  return moved;
-}
-async function journalCount() {
-  const c = BlobServiceClient.fromConnectionString(process.env.STORAGE_CONNECTION_STRING).getContainerClient('cache');
-  let n = 0; for await (const b of c.listBlobsFlat({ prefix: 'journal/' })) { n++; void b; }
-  return n;
-}
-
-// ---------- the overnight daily copy (replaces the SQL export once storage is the master) ----------
+// ---------- the overnight daily copy ----------
 async function daily(day, keepDays = 14) {
   const { m, etag } = await manifest();
   const c = await container();
@@ -181,5 +142,5 @@ async function daily(day, keepDays = 14) {
   return { day, ok: nm.ok, pointed, failed: bad, totalRows: nm.totalRows, removedOldFiles: removed };
 }
 
-module.exports = { target, on, setTarget, read, change, newRow, nextId, nowIso, dateIso, setReleaseDate, setGigDate, same, d10, coll,
-                   journalAdd, journalToQueue, journalCount, daily, manifest };
+module.exports = { read, change, newRow, nextId, nowIso, dateIso, setReleaseDate, setGigDate, same, d10, coll,
+                   journalAdd, daily, manifest };

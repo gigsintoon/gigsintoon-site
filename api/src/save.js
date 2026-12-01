@@ -1,6 +1,5 @@
-// Moving off SQL, step 3: every admin save (and the few public writes) done on the storage master instead of SQL.
-// Each function matches what the SQL version in functions/*.js does - same checks, same answer - so the admin
-// pages and Claude's tools don't notice the difference. Used when the switch "write-target" is on "storage".
+// Every admin save (and the few public writes), done on the storage master (src/master.js).
+// (These replaced the Azure SQL versions in Nov 2026, with the same checks and the same answers.)
 const crypto = require('crypto');
 const M = require('./master');
 const { json } = require('./db');
