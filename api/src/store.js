@@ -1,5 +1,4 @@
-// Cheap, always-awake storage so normal visitors never wake the SQL database (which pauses after an hour idle
-// and costs vCore seconds every time it wakes):
+// Cheap, always-awake storage for everything outside the catalogue:
 //  - Table Storage for counters and small records (visits, Guess the Cover tallies and leaderboards)
 //  - a private blob container "cache" holding ready-made API answers (each day's page, this week, stats, ...)
 const { TableClient } = require('@azure/data-tables');
@@ -126,7 +125,7 @@ async function getCached(k, stamp) {
   } catch (err) { if (err.statusCode !== 404 && !(err instanceof SyntaxError)) throw err; }
   return undefined;
 }
-// The last answer saved under this key, however old (used when the database can't be reached)
+// The last answer saved under this key, however old (used when an answer can't be worked out)
 async function getStale(k) {
   const m = mem.get(k);
   if (m) return m.body;
@@ -154,29 +153,4 @@ async function cachedUrls() {
   return out;
 }
 
-// ---------- Changes waiting for the overnight run ----------
-// Admin saves (and contact messages) made during the day are kept here and applied to the database
-// in one go overnight, so the database only wakes once a day.
-async function queueAdd(item) {
-  const name = `queue/${new Date().toISOString().replace(/[-:.]/g, '')}-${Math.random().toString(36).slice(2, 8)}.json`;
-  const s = JSON.stringify({ ...item, queuedAt: new Date().toISOString() });
-  await (await cacheContainer()).getBlockBlobClient(name).upload(s, Buffer.byteLength(s), { blobHTTPHeaders: { blobContentType: 'application/json' } });
-  return name;
-}
-async function queueList() {
-  const c = await cacheContainer(), out = [];
-  for await (const b of c.listBlobsFlat({ prefix: 'queue/' })) out.push(b.name);
-  out.sort();
-  const items = [];
-  for (const name of out) {
-    try { items.push({ name, ...JSON.parse((await c.getBlockBlobClient(name).downloadToBuffer()).toString()) }); } catch { }
-  }
-  return items;
-}
-async function queueDone(name) {
-  if (!/^queue\/[\w.-]+\.json$/.test(name)) return false;
-  await (await cacheContainer()).getBlockBlobClient(name).deleteIfExists();
-  return true;
-}
-
-module.exports = { versions, incr, get, put, insertIfNew, del, rows, rowsBetween, key, unkey, dataVersion, bumpVersion, getCached, getStale, setCached, cachedUrls, queueAdd, queueList, queueDone };
+module.exports = { versions, incr, get, put, insertIfNew, del, rows, rowsBetween, key, unkey, dataVersion, bumpVersion, getCached, getStale, setCached, cachedUrls };

@@ -1,11 +1,10 @@
 name: Nightly run
-# The site's one database run each day, just after midnight UK time:
-# applies the admin saves and contact messages queued during the day, rebuilds every ready-made answer
-# (visitors and Michael are served these all day without waking the database), and on Mondays fetches the weekly report.
+# The site's nightly run, just after midnight UK time: makes the dated copy of the catalogue, rebuilds every
+# ready-made answer, and on Mondays fetches the weekly report.
 on:
   schedule:
     # GitHub often starts scheduled runs late (17 & 18 Nov: over an hour), so try several times after midnight.
-    # Only the first run each day touches the database; later ones find everything ready and stop.
+    # Only the first run each day does the work; later ones find everything ready and stop.
     - cron: '3 0 * * *'    # 00:03 UK in winter (23:03 UTC = 00:03 in summer)
     - cron: '33 0 * * *'
     - cron: '3 1 * * *'

@@ -1,7 +1,6 @@
 const { app } = require('@azure/functions');
-const M = require('../master');
 const S = require('../save');
-const { sql, query, json } = require('../db');
+const { json } = require('../db');
 const { isOwner, prelaunch, prelaunchResponse } = require('../auth');
 
 // GET /api/links?ids=1,2,3 -> { links: { "1": { apple, deezer } } }  direct Apple Music / Deezer pages for releases
@@ -15,13 +14,7 @@ app.http('releaseLinks', {
     const ids = String(request.query.get('ids') || '').split(',').map(n => parseInt(n, 10)).filter(n => n > 0).slice(0, 300);
     if (!ids.length) return json({ links: {} });
     const snap = await require('../catalogue').use(request);
-    if (snap) return json(require('../fromcatalogue').links(snap, ids));
-    const rows = await query(`SELECT ReleaseId, AppleUrl, DeezerUrl FROM music.ReleaseLinks
-                               WHERE ReleaseId IN (SELECT CAST([value] AS INT) FROM OPENJSON(@ids))`,
-      { ids: [sql.NVarChar(sql.MAX), JSON.stringify(ids)] }).catch(() => []);
-    const links = {};
-    for (const r of rows) links[r.ReleaseId] = { apple: r.AppleUrl || null, deezer: r.DeezerUrl || null };
-    return json({ links });
+    return json(require('../fromcatalogue').links(snap, ids));
   }
 });
 
@@ -32,19 +25,7 @@ app.http('adminReleaseLinks', {
   route: 'manage/release-links',
   handler: async (request, context) => {
     if (!isOwner(request)) return json({ error: 'Not allowed.' }, 403);
-    if (await M.on()) return S.releaseLinks(request, context);   // step 3: saved in storage
-    try {
-      const ok = u => (typeof u === 'string' && /^https:\/\/(music\.apple\.com|www\.deezer\.com)\//.test(u)) ? u.slice(0, 400) : null;
-      const rows = (await request.json()).filter(x => Number.isInteger(x.id)).map(x => ({ id: x.id, apple: ok(x.apple), deezer: ok(x.deezer) }));
-      const r = await query(`MERGE music.ReleaseLinks AS t
-          USING (SELECT * FROM OPENJSON(@p) WITH (id INT, apple NVARCHAR(400), deezer NVARCHAR(400))) AS s
-             ON t.ReleaseId = s.id
-          WHEN MATCHED THEN UPDATE SET AppleUrl = s.apple, DeezerUrl = s.deezer, UpdatedAt = SYSUTCDATETIME()
-          WHEN NOT MATCHED AND EXISTS (SELECT 1 FROM music.Releases x WHERE x.ReleaseId = s.id)
-               THEN INSERT (ReleaseId, AppleUrl, DeezerUrl) VALUES (s.id, s.apple, s.deezer);
-          SELECT @@ROWCOUNT AS n;`, { p: [sql.NVarChar(sql.MAX), JSON.stringify(rows)] });
-      return json({ ok: true, saved: r[0] ? r[0].n : 0 });
-    } catch (err) { context.error(err); return json({ ok: false, error: /Invalid object name/.test(err.message) ? 'needs db/005' : err.message }, 500); }
+    return S.releaseLinks(request, context);
   }
 });
 
@@ -56,20 +37,7 @@ app.http('adminWriteupReplace', {
   route: 'manage/writeup-replace',
   handler: async (request, context) => {
     if (!isOwner(request)) return json({ error: 'Not allowed.' }, 403);
-    if (await M.on()) return S.writeupReplace(request, context);   // step 3: saved in storage
-    try {
-      const b = await request.json();
-      const find = String(b.find || '').trim(), rep = String(b.replace ?? '');
-      if (find.length < 3) return json({ ok: false, error: 'Give find (3+ characters)' }, 400);
-      const rows = await query(`SELECT ReleaseId, WriteUp FROM music.Releases WHERE WriteUp LIKE @p`, { p: [sql.NVarChar(400), '%' + find + '%'] });
-      const re = new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9_])', 'gi');
-      const changes = rows.map(r => ({ id: r.ReleaseId, before: r.WriteUp, after: r.WriteUp.replace(re, rep) })).filter(c => c.after !== c.before);
-      if (b.confirm === true) {
-        for (const c of changes) await query(`UPDATE music.Releases SET WriteUp = @w, UpdatedAt = SYSUTCDATETIME() WHERE ReleaseId = @id`,
-          { w: [sql.NVarChar(sql.MAX), c.after], id: [sql.Int, c.id] });
-      }
-      return json({ ok: true, confirm: b.confirm === true, count: changes.length, changes: changes.map(c => ({ id: c.id, after: c.after.slice(0, 200) })) });
-    } catch (err) { context.error(err); return json({ ok: false, error: err.message }, 500); }
+    return S.writeupReplace(request, context);
   }
 });
 
@@ -121,10 +89,7 @@ app.http('adminDeezerFill', {
     try {
       const b = await request.json();
       const ids = (b.ids || []).map(n => parseInt(n, 10)).filter(n => n > 0).slice(0, 40);
-      const storage = await M.on();
-      const rels = storage ? await S.deezerCandidates(ids) : await query(`SELECT r.ReleaseId, r.Title, r.ReleaseType, b.Name AS Band, l.AppleUrl, l.DeezerUrl
-          FROM music.Releases r JOIN music.Bands b ON b.BandId = r.BandId LEFT JOIN music.ReleaseLinks l ON l.ReleaseId = r.ReleaseId
-         WHERE r.ReleaseId IN (SELECT CAST([value] AS INT) FROM OPENJSON(@ids))`, { ids: [sql.NVarChar(sql.MAX), JSON.stringify(ids)] });
+      const rels = await S.deezerCandidates(ids);
       const found = [], missed = [];
       for (const r of rels) {
         if (r.DeezerUrl && !b.force) continue;
@@ -134,15 +99,7 @@ app.http('adminDeezerFill', {
         await sleep(120);
       }
       let saved = 0;
-      if (b.save && found.length && storage) saved = await S.deezerSave(found) || 0;
-      else if (b.save && found.length) {
-        const rr = await query(`MERGE music.ReleaseLinks AS t
-            USING (SELECT * FROM OPENJSON(@p) WITH (id INT, apple NVARCHAR(400), url NVARCHAR(400))) AS s ON t.ReleaseId = s.id
-            WHEN MATCHED THEN UPDATE SET DeezerUrl = s.url, UpdatedAt = SYSUTCDATETIME()
-            WHEN NOT MATCHED THEN INSERT (ReleaseId, AppleUrl, DeezerUrl) VALUES (s.id, s.apple, s.url);
-            SELECT @@ROWCOUNT AS n;`, { p: [sql.NVarChar(sql.MAX), JSON.stringify(found)] });
-        saved = rr[0] ? rr[0].n : 0;
-      }
+      if (b.save && found.length) saved = await S.deezerSave(found) || 0;
       return json({ ok: true, found, missed, saved });
     } catch (err) { context.error(err); return json({ ok: false, error: err.message }, 500); }
   }
