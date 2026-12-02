@@ -1,9 +1,9 @@
 name: Uptime check
-# Every hour: check the site answers. If anything fails, this run fails and GitHub emails you.
-# Only uses ready-made pages, so it never wakes the database.
+# Every 30 minutes: check the site and its API answer. If anything fails, this run fails and GitHub emails you
+# (GitHub's own scheduler can start runs late at busy times).
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '7,37 * * * *'
   workflow_dispatch:
 jobs:
   check:
@@ -12,9 +12,9 @@ jobs:
       - run: |
           fail=0
           M=$(TZ=Europe/London date +%-m); D=$(TZ=Europe/London date +%-d)
-          for u in "/" "/api/launch" "/api/week" "/api/onthisday?month=$M&day=$D"; do
+          for u in "/" "/api/health" "/api/launch" "/api/week" "/api/onthisday?month=$M&day=$D"; do
             code=$(curl -sS -m 60 -o body.txt -w "%{http_code}" "https://www.gigsintoon.co.uk$u" || echo 000)
-            # one retry after a minute: the sleeping database can take longer to wake than the host waits (a one-off "Backend call failure")
+            # one retry after a minute, so a single slow start-up doesn't send an alert
             if [ "$code" != "200" ]; then echo "$u -> $code (retrying)"; sleep 60; code=$(curl -sS -m 60 -o body.txt -w "%{http_code}" "https://www.gigsintoon.co.uk$u" || echo 000); fi
             echo "$u -> $code"
             if [ "$code" != "200" ]; then fail=1; head -c 300 body.txt; echo; fi
