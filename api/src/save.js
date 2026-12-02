@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const M = require('./master');
 const { json } = require('./db');
+const { isRunner } = require('./auth');
 
 const MEDIA = () => {
   const account = ((process.env.STORAGE_CONNECTION_STRING || '').match(/AccountName=([^;]+)/) || [])[1] || 'gigsintoonmedia';
@@ -109,21 +110,29 @@ async function releaseDelete(request, context) {
   } catch (err) { return failDetail(context, err); }
 }
 
+// a release by id (site edit form) or by band + title + date
+function findRel(t, j) {
+  if (j.id) return t.Releases.find(x => x.ReleaseId === j.id) || null;
+  const b = bandByName(t, j.band);
+  return (b && t.Releases.find(x => x.BandId === b.BandId && same(x.Title, j.title) && d10(x.ReleaseDate) === j.date)) || null;
+}
 async function releaseImages(request, context) {
   try {
     const body = await request.json();
     const rows = [];
     for (const r of (Array.isArray(body) ? body : [body])) (r.images || []).forEach((img, i) => {
       const path = cleanPath(img.path);
-      if (path) rows.push({ band: r.band, title: r.title, date: String(r.date || '').slice(0, 10), kind: img.kind || 'Cover', path, url: MEDIA() + urlPath(path), order: img.order || i + 1, replace: !!r.replace });
+      if (path) rows.push({ id: Number.isInteger(r.id) ? r.id : null, band: r.band, title: r.title, date: String(r.date || '').slice(0, 10), kind: img.kind || 'Cover', path, url: MEDIA() + urlPath(path), order: img.order || i + 1, replace: !!r.replace });
     });
-    const out = await M.change(['Bands', 'Releases', 'Images'], t => {
+    const log = !isRunner(request);
+    const out = await M.change(['Bands', 'Releases', 'Images', 'Settings'], t => {
       let linked = 0;
       for (const j of rows) {
-        const b = bandByName(t, j.band);
-        const rel = b && t.Releases.find(x => x.BandId === b.BandId && same(x.Title, j.title) && d10(x.ReleaseDate) === j.date);
+        const rel = findRel(t, j);
         if (!rel) continue;
+        const b = t.Bands.find(x => x.BandId === rel.BandId) || {};
         linked++;
+        if (log) logSync(t, { kind: 'release', id: rel.ReleaseId, label: relLabel(t, rel), date: d10(rel.ReleaseDate), changes: { cover: [null, j.url] } });
         const vals = { Kind: j.kind, PublicUrl: j.url, SortOrder: j.order, AltText: `${j.kind} cover of ${rel.Title} by ${rel.ArtistDisplay != null ? rel.ArtistDisplay : b.Name}` };
         const have = t.Images.find(i => i.ReleaseId === rel.ReleaseId && same(i.BlobPath, j.path));
         if (have) Object.assign(have, vals);
@@ -133,10 +142,9 @@ async function releaseImages(request, context) {
       // for a new file name (browsers keep old pictures cached by address, so overwriting the same file isn't enough)
       let removed = 0;
       for (const j of rows.filter(x => x.replace)) {
-        const b = bandByName(t, j.band);
-        const rel = b && t.Releases.find(x => x.BandId === b.BandId && same(x.Title, j.title) && d10(x.ReleaseDate) === j.date);
+        const rel = findRel(t, j);
         if (!rel) continue;
-        const keep = rows.filter(x => x.replace && x.band === j.band && x.title === j.title && x.date === j.date).map(x => x.path);
+        const keep = rows.filter(x => x.replace && findRel(t, x) === rel).map(x => x.path);
         const before = t.Images.length;
         t.Images = t.Images.filter(i => i.ReleaseId !== rel.ReleaseId || keep.some(k => same(i.BlobPath, k)));
         removed += before - t.Images.length;
@@ -307,24 +315,68 @@ async function fixNames(request, context) {
   } catch (err) { return failDetail(context, err); }
 }
 
+// ---------------------------------------------------------------- changes to sync (Dec 2026)
+// Edits Michael makes on the site are listed here; the 10pm scheduled task copies them to the laptop .txt files,
+// the spreadsheet and any still-scheduled Buffer posts, then ticks them off. Saves made by Claude (runner) aren't listed.
+const SYNC = 'SyncQueue';
+function syncList(t) { const s = t.Settings.find(x => x.Name === SYNC); try { return s ? JSON.parse(s.Value || '[]') : []; } catch { return []; } }
+function logSync(t, e) {
+  const list = syncList(t), key = `${e.kind}-${e.id}`;
+  const have = list.find(x => x.key === key);
+  if (have) {
+    for (const [k, v] of Object.entries(e.changes)) have.changes[k] = have.changes[k] ? [have.changes[k][0], v[1]] : v;
+    for (const k of Object.keys(have.changes)) if (JSON.stringify(have.changes[k][0]) === JSON.stringify(have.changes[k][1]) && k !== 'cover' && k !== 'photos') delete have.changes[k];
+    Object.assign(have, { label: e.label, date: e.date, at: nowIso() });
+    if (!Object.keys(have.changes).length) list.splice(list.indexOf(have), 1);
+  } else if (Object.keys(e.changes).length) list.push({ key, ...e, at: nowIso() });
+  const s = t.Settings.find(x => x.Name === SYNC), v = JSON.stringify(list);
+  if (s) { s.Value = v; s.UpdatedAt = nowIso(); } else t.Settings.push(newRow(t, 'Settings', { Name: SYNC, Value: v, UpdatedAt: nowIso() }));
+}
+const relLabel = (t, r) => `${r.ArtistDisplay != null ? r.ArtistDisplay : (t.Bands.find(b => b.BandId === r.BandId) || {}).Name} - ${r.Title}`;
+const gigLabel = (t, g) => `GIG - ${t.GigBands.filter(x => x.GigId === g.GigId).sort((a, b) => a.BillOrder - b.BillOrder).map(x => (t.Bands.find(b => b.BandId === x.BandId) || {}).Name).join(' / ')}`;
+function gigSnap(t, g) {
+  return { date: d10(g.GigDate), writeUp: g.WriteUp || '', tour: g.TourName || '', venue: g.VenueAsBilled || (t.Venues.find(v => v.VenueId === g.VenueId) || {}).Name || '',
+    bands: t.GigBands.filter(x => x.GigId === g.GigId).sort((a, b) => a.BillOrder - b.BillOrder).map(x => (t.Bands.find(b => b.BandId === x.BandId) || {}).Name).join(' / '),
+    photos: t.Images.filter(i => i.GigId === g.GigId).length };
+}
+function diff(a, b) { const out = {}; for (const k of Object.keys(b)) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) out[k] = [a[k], b[k]]; return out; }
+async function sync(request, context) {
+  try {
+    if (request.method === 'GET') return json({ changes: syncList(await M.read(['Settings'])) });
+    const b = await request.json();
+    const done = new Set((b.done || []).map(String));
+    const left = await M.change(['Settings'], t => {
+      const list = syncList(t).filter(x => !done.has(x.key));
+      const s = t.Settings.find(x => x.Name === SYNC); if (s) { s.Value = JSON.stringify(list); s.UpdatedAt = nowIso(); }
+      return list;
+    }, 'sync-done');
+    return json({ ok: true, changes: left });
+  } catch (err) { return failDetail(context, err); }
+}
+
 async function releaseFix(request, context) {
   try {
     const b = await request.json();
-    const done = await M.change(['Releases'], t => {
+    const log = !isRunner(request);
+    const done = await M.change(['Releases', 'Bands', 'Settings'], t => {
       const out = []; const now = nowIso();
       for (const f of (b.fixes || [])) {
         if (!Number.isInteger(f.id)) continue;
-        if (!(f.type || f.date || 'region' in f || 'chart' in f || f.title || f.writeUp)) continue;
+        if (!(f.type || f.date || 'region' in f || 'chart' in f || f.title || 'writeUp' in f || 'label' in f)) continue;
         if (f.type && !RELEASE_TYPES.includes(f.type)) throw new Error(`"${f.type}" isn't a release type`);
         const r = t.Releases.find(x => x.ReleaseId === f.id);
         if (!r) { out.push({ id: f.id, ok: false }); continue; }
+        const snap = x => ({ title: x.Title, date: d10(x.ReleaseDate), type: x.ReleaseType, chart: x.ChartPosition || null, label: x.Label || null, writeUp: x.WriteUp || '' });
+        const before = snap(r), oldLabel = relLabel(t, r);
         if (f.type) r.ReleaseType = f.type;
         if (f.date) setReleaseDate(r, String(f.date).slice(0, 10));
         if ('region' in f) r.ReleaseRegion = f.region || null;
         if ('chart' in f) r.ChartPosition = f.chart || null;
         if (f.title) r.Title = String(f.title).trim();
-        if (f.writeUp) r.WriteUp = String(f.writeUp);
+        if ('writeUp' in f) r.WriteUp = f.writeUp ? String(f.writeUp) : null;
+        if ('label' in f) r.Label = f.label ? String(f.label).trim().slice(0, 200) : null;
         r.UpdatedAt = now;
+        if (log) logSync(t, { kind: 'release', id: r.ReleaseId, label: oldLabel, date: before.date, changes: diff(before, snap(r)) });
         out.push({ id: f.id, ok: true });
       }
       return out;
@@ -365,9 +417,12 @@ async function gig(request, context) {
     const bands = (b.bands || []).map(s => String(s).trim()).filter(Boolean);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') || !bands.length) return json({ ok: false, error: 'Give date (YYYY-MM-DD) and bands' }, 400);
     const status = STATUSES.includes(b.status) ? b.status : 'Posted';
-    const out = await M.change(['Bands', 'Venues', 'Gigs', 'GigBands', 'Images'], t => {
+    const log = !isRunner(request);
+    const out = await M.change(['Bands', 'Venues', 'Gigs', 'GigBands', 'Images', 'Settings'], t => {
       const now = nowIso();
       let venueId = null;
+      const old = Number.isInteger(b.id) ? t.Gigs.find(x => x.GigId === b.id) : null;
+      const before = old ? gigSnap(t, old) : null, oldLabel = old ? gigLabel(t, old) : null;
       if (b.venue) {
         let v = t.Venues.find(x => same(x.Name, b.venue));
         if (!v) { v = newRow(t, 'Venues', { VenueId: nextId(t.Venues, 'VenueId'), Name: b.venue, City: b.city || null }); t.Venues.push(v); }
@@ -405,6 +460,7 @@ async function gig(request, context) {
         const vids = b.videos.map(x => ({ id: String(x.id || '').replace(/[^\w-]/g, '').slice(0, 20), title: String(x.title || '').slice(0, 200) })).filter(x => x.id);
         g.VideoJson = JSON.stringify(vids); videosSaved = vids.length;
       }
+      if (log && before) logSync(t, { kind: 'gig', id: g.GigId, label: oldLabel, date: before.date, changes: diff(before, gigSnap(t, g)) });
       return { gigId: g.GigId, videosSaved };
     }, 'gig');
     return json({ ok: true, ...out });
@@ -417,13 +473,21 @@ async function gigImage(request, context) {
     const gigId = parseInt(b.gigId, 10);
     if (!gigId) return json({ ok: false, error: 'Give gigId' }, 400);
     if (b.remove) {
-      await M.change(['Images'], t => { t.Images = t.Images.filter(i => !(i.GigId === gigId && i.PublicUrl === String(b.url || ''))); }, 'gig-image remove');
+      const log = !isRunner(request);
+      await M.change(['Images', 'Gigs', 'GigBands', 'Bands', 'Settings'], t => {
+        t.Images = t.Images.filter(i => !(i.GigId === gigId && i.PublicUrl === String(b.url || '')));
+        const g = t.Gigs.find(x => x.GigId === gigId);
+        if (log && g) logSync(t, { kind: 'gig', id: gigId, label: gigLabel(t, g), date: d10(g.GigDate), changes: { photos: [null, `removed ${b.url}`] } });
+      }, 'gig-image remove');
       return json({ ok: true });
     }
     const path = String(b.path || '').replace(/^\/+/, '');
     if (!path || path.includes('..')) return json({ ok: false, error: 'Give path' }, 400);
     const url = MEDIA() + urlPath(path);
-    await M.change(['Images'], t => {
+    const log = !isRunner(request);
+    await M.change(['Images', 'Gigs', 'GigBands', 'Bands', 'Settings'], t => {
+      const g = t.Gigs.find(x => x.GigId === gigId);
+      if (log && g) logSync(t, { kind: 'gig', id: gigId, label: gigLabel(t, g), date: d10(g.GigDate), changes: { photos: [null, `added ${url}`] } });
       const mine = t.Images.filter(i => i.GigId === gigId);
       t.Images.push(newRow(t, 'Images', { ImageId: nextId(t.Images, 'ImageId'), ReleaseId: null, GigId: gigId,
         Kind: ['Ticket', 'Photo', 'Setlist', 'Poster'].includes(b.kind) ? b.kind : 'Photo', BlobPath: path, PublicUrl: url,
@@ -692,6 +756,6 @@ async function daysOfReleases(ids) {
   return [...new Set(t.Releases.filter(r => ids.includes(r.ReleaseId)).map(r => String(r.ReleaseMonth).padStart(2, '0') + '-' + String(r.ReleaseDay).padStart(2, '0')))];
 }
 
-module.exports = { markSent, matchCovers, importFile, release, releaseDelete, releaseImages, month, status, statusOverrides, charts, fixNames, releaseFix, resetReleases,
+module.exports = { sync, markSent, matchCovers, importFile, release, releaseDelete, releaseImages, month, status, statusOverrides, charts, fixNames, releaseFix, resetReleases,
                    imagePathsInUse, siteInfoCounts, gig, gigImage, gigDelete, releaseLinks, deezerCandidates, deezerSave, writeupReplace,
                    contactSave, messages, bandsList, siteAdditions, todos, reportKeySave, reportKeyHash, remembering, favourites, puzzle, reportData, daysOfReleases };

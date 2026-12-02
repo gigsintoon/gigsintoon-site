@@ -104,7 +104,9 @@ function coverHtml(r) {
   return `<div class="cover"><img src="${esc(imgs[0])}" alt="Cover of ${esc(r.Title)}" loading="lazy">${tabs}</div>`;
 }
 
+const relById = {};   // releases on screen, for the owner's Edit form
 function releaseCard(r, { showDate = false, viewYear = null, isToday = false } = {}) {
+  relById[r.ReleaseId] = r;
   const chartName = /album|compilation|live/i.test(r.ReleaseType || '') ? 'UK Albums Chart' : 'UK Singles Chart';
   const chart = r.ChartPosition ? `${chartName} No. ${r.ChartPosition}` : '';
   const note = isAdmin && !asVisitor ? r.ChartNote : null;   // chart notes are Michael's own jottings
@@ -123,6 +125,7 @@ function releaseCard(r, { showDate = false, viewYear = null, isToday = false } =
       ${r.WriteUp ? `<div class="writeup">${renderWriteUp(r.WriteUp)}</div>` : ''}
       ${listenLinks(r)}
       ${status ? `<div class="badges">${status}</div>` : ''}
+      ${isAdmin && !asVisitor ? `<p class="redit"><button class="btn ghost" data-redit="${r.ReleaseId}">✏️ Edit</button></p>` : ''}
     </div>
   </article>`;
 }
@@ -281,3 +284,62 @@ document.addEventListener('click', async e => {
   await fetch('/api/manage/gig-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gigId: +new URLSearchParams(location.search).get('gig'), url: x.dataset.picx, remove: true }) });
   showGig(+new URLSearchParams(location.search).get('gig'));
 });
+
+// ---------- Owner: edit a release in place (Dec 2026) ----------
+// Saved straight away; the change is also listed for the 10pm task, which updates the laptop .txt file,
+// the spreadsheet and any posts still scheduled in Buffer.
+const REL_TYPES = ['Album', 'Single', 'EP', 'Compilation', 'Live', 'Reissue', 'Other'];
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-redit]'); if (!b) return;
+  e.stopPropagation(); e.preventDefault();
+  const r = relById[b.dataset.redit]; if (!r) return;
+  const box = b.closest('.body'), keep = box.innerHTML;
+  const d = String(r.ReleaseDate || '').slice(0, 10) || `${r.ReleaseYear}-${String(r.ReleaseMonth).padStart(2, '0')}-${String(r.ReleaseDay).padStart(2, '0')}`;
+  box.innerHTML = `<form class="form relform">
+    <div class="muted">${esc(r.Artist)}</div>
+    <label>Title <input name="title" value="${esc(r.Title)}" required></label>
+    <label>Release date <input name="date" type="date" value="${esc(d)}" required></label>
+    <label>Type <select name="type">${REL_TYPES.map(t => `<option${t === r.ReleaseType ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+    <label>UK chart position <input name="chart" type="number" min="1" max="200" value="${esc(r.ChartPosition || '')}" placeholder="blank = didn't chart"></label>
+    <label>Label <input name="label" value="${esc(r.Label || '')}"></label>
+    <label>Write-up <textarea name="writeUp" rows="6">${esc(r.WriteUp || '')}</textarea></label>
+    <label>New cover (optional) <input name="cover" type="file" accept="image/*"></label>
+    <p><button class="btn" type="submit">Save</button> <button class="btn ghost" type="button" data-rcancel>Cancel</button> <span class="muted rmsg"></span></p>
+    <p class="muted small">Your laptop .txt file, the spreadsheet and any scheduled posts are updated at 10pm.</p>
+  </form>`;
+  const form = box.querySelector('form'), msg = box.querySelector('.rmsg');
+  box.querySelector('[data-rcancel]').onclick = ev => { ev.stopPropagation(); box.innerHTML = keep; };
+  form.addEventListener('click', ev => ev.stopPropagation());
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    const v = Object.fromEntries(new FormData(form));
+    const fix = { id: r.ReleaseId };
+    if (v.title.trim() !== r.Title) fix.title = v.title.trim();
+    if (v.date !== d) fix.date = v.date;
+    if (v.type !== r.ReleaseType) fix.type = v.type;
+    if ((+v.chart || null) !== (r.ChartPosition || null)) fix.chart = +v.chart || null;
+    if (v.label.trim() !== (r.Label || '')) fix.label = v.label.trim();
+    if (v.writeUp.trim() !== (r.WriteUp || '').trim()) fix.writeUp = v.writeUp.trim();
+    const file = form.cover.files[0];
+    if (Object.keys(fix).length === 1 && !file) { box.innerHTML = keep; return; }
+    try {
+      if (Object.keys(fix).length > 1) {
+        msg.textContent = 'Saving…';
+        const j = await (await fetch('/api/manage/release-fix', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fixes: [fix] }) })).json();
+        if (!j.ok) throw new Error(j.error || 'Save failed');
+      }
+      if (file) {
+        msg.textContent = 'Uploading cover…';
+        const date = fix.date || d, [y, m, dd] = date.split('-').map(Number), title = fix.title || r.Title;
+        const safe = s => String(s).replace(/[\\/:*?"<>|]/g, '');
+        const path = `${String(m).padStart(2, '0')} - ${MONTHS[m - 1]}/${ordinal(dd)}/${safe(r.Artist)} - ${safe(title)} ${Date.now().toString(36)}.jpg`;
+        const up = await (await fetch('/api/manage/upload?path=' + encodeURIComponent(path), { method: 'POST', body: await shrink(file) })).json();
+        if (!up.ok) throw new Error(up.error || 'Upload failed');
+        const j = await (await fetch('/api/manage/release-images', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify([{ id: r.ReleaseId, band: r.Artist, title, date, replace: true, images: [{ kind: 'Cover', path }] }]) })).json();
+        if (j.ok === false) throw new Error(j.error || 'Could not attach cover');
+      }
+      msg.textContent = 'Saved ✓'; setTimeout(() => location.reload(), 800);
+    } catch (err) { msg.textContent = err.message; }
+  };
+}, true);

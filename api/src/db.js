@@ -91,7 +91,7 @@ const IMMEDIATE = ['manage/upload', 'manage/upload-link', 'manage/media-copy', '
   'manage/visits', 'manage/media', 'manage/unread', 'manage/nightly'];
 
 // Admin saves that don't change anything visitors see
-const NO_BUMP = ['manage/deezer-fill', 'manage/messages', 'manage/todos', 'manage/upload-link', 'manage/upload', 'manage/report-key', 'manage/nightly'];
+const NO_BUMP = ['manage/sync', 'manage/deezer-fill', 'manage/messages', 'manage/todos', 'manage/upload-link', 'manage/upload', 'manage/report-key', 'manage/nightly'];
 // Saves that name releases by id (release-fix, status, release-links): look up which days those releases are on
 const BY_RELEASE_ID = ['manage/release-fix', 'manage/status', 'manage/release-links'];
 // Which days ("MM-DD") a save is about, from dates in its body; null = can't tell, refresh everything
