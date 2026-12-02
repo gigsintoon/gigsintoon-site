@@ -139,3 +139,15 @@ app.http('adminUnread', {
     return json({ unread: e ? Number(e.N) || 0 : null });
   }
 });
+
+// GET /api/manage/sync (owner) -> edits made on the site that still need copying to the laptop files and scheduled posts
+// POST {done:[key]} ticks them off (the 10pm scheduled task does this)
+app.http('adminSync', {
+  methods: ['GET', 'POST'],
+  authLevel: 'anonymous',
+  route: 'manage/sync',
+  handler: async (request, context) => {
+    if (!isOwner(request)) return json({ error: 'Not allowed.' }, 403);
+    return S.sync(request, context);
+  }
+});
