@@ -197,8 +197,10 @@ function gigPics(g) {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-gstep]'); if (!b) return;
   e.stopPropagation(); e.preventDefault();
-  const t = b.parentElement.querySelector('.gtrack');
-  t.scrollBy({ left: +b.dataset.gstep * t.clientWidth, behavior: 'smooth' });
+  const t = b.parentElement.querySelector('.gtrack'), n = t.children.length;
+  const at = (Math.round(t.scrollLeft / t.clientWidth) + +b.dataset.gstep + n) % n;   // wraps round at either end
+  t.scrollTo({ left: at * t.clientWidth, behavior: 'smooth' });
+  const c = b.parentElement.querySelector('.gcount'); if (c) c.textContent = `${at + 1} / ${n}`;
 }, true);
 document.addEventListener('scroll', e => {
   const t = e.target; if (!t.classList || !t.classList.contains('gtrack')) return;
