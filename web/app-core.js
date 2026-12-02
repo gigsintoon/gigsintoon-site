@@ -53,7 +53,8 @@ function renderWriteUp(text) {
   while ((m = re.exec(text))) {
     out += esc(text.slice(last, m.index));
     const b = handles[m[2].toLowerCase()];
-    if (b) {
+    if (b && b.label) out += esc(b.label);
+    else if (b) {
       // "@kingblues @kingbluesband" -> show the band once
       const prevSame = seen.has(b.id) && /^\s*$/.test(text.slice(last, m.index)) && last > 0;
       if (!prevSame) out += `<button class="bandlink" data-band="${b.id}">${esc(b.name)}</button>`;
@@ -165,13 +166,14 @@ function gigCardDated(g) { return gigCard({ ...g, WriteUp: null }).replace(/Gig 
 function rememberCard(x) {
   const yrs = x.year ? new Date().getUTCFullYear() - x.year : null;
   const links = (x.bands || []).map(b => `<button class="bandlink" data-band="${b.id}">${esc(b.name)}</button>`);
-  return `<article class="remember">
+  return `<article class="remember${x.image ? ' withpic' : ''}">
+    ${x.image ? `<img src="${esc(x.image)}" alt="${esc(x.imageAlt || x.name)}" loading="lazy">` : ''}<div>
     <div class="rk">🕯️ Remembering</div>
     <h3>${esc(x.name)}</h3>
     <p>Died on this day in ${x.year}${x.age ? `, aged ${x.age}` : ''}${yrs ? ` – ${yrs} year${yrs === 1 ? '' : 's'} ago` : ''}.</p>
     ${x.note ? `<p>${esc(x.note)}</p>` : ''}
     ${links.length ? `<p class="muted">From my collection: ${links.join(' · ')}</p>` : ''}
-  </article>`;
+  </div></article>`;
 }
 
 // Day page shows the start of a gig write-up; the full story is on the gig's own page
@@ -182,9 +184,30 @@ function shortText(t) {
   const cut = t.slice(0, SHORT).replace(/\s+\S*$/, '');
   return cut.replace(/[\s,.;:!-]+$/, '') + '…';
 }
+// Card photos: one picture, or a strip visitors can swipe / step through when there are several
+function gigPics(g) {
+  const alt = `From the night: ${g.Bands || 'gig'}${g.Venue ? ' at ' + g.Venue : ''}, ${g.GigYear}`;
+  const list = (g.Images && g.Images.length) ? g.Images : (g.ImageUrl ? [g.ImageUrl] : []);
+  if (!list.length) return '';
+  if (list.length === 1) return `<img src="${esc(list[0])}" alt="${esc(alt)}" loading="lazy">`;
+  return `<div class="gslide"><div class="gtrack">${list.map((u, n) => `<img src="${esc(u)}" alt="${esc(alt + ` (photo ${n + 1} of ${list.length})`)}" loading="lazy">`).join('')}</div>
+    <button class="gnav prev" data-gstep="-1" aria-label="Previous photo">‹</button><button class="gnav next" data-gstep="1" aria-label="Next photo">›</button>
+    <span class="gcount">1 / ${list.length}</span></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-gstep]'); if (!b) return;
+  e.stopPropagation(); e.preventDefault();
+  const t = b.parentElement.querySelector('.gtrack');
+  t.scrollBy({ left: +b.dataset.gstep * t.clientWidth, behavior: 'smooth' });
+}, true);
+document.addEventListener('scroll', e => {
+  const t = e.target; if (!t.classList || !t.classList.contains('gtrack')) return;
+  const n = Math.round(t.scrollLeft / t.clientWidth) + 1;
+  const c = t.parentElement.querySelector('.gcount'); if (c) c.textContent = `${n} / ${t.children.length}`;
+}, true);
 function gigCard(g) {
   return `<div class="gig" data-gig="${g.GigId}" role="link" tabindex="0">
-    ${g.ImageUrl ? `<img src="${esc(g.ImageUrl)}" alt="${esc(`From the night: ${g.Bands || 'gig'}${g.Venue ? ' at ' + g.Venue : ''}, ${g.GigYear}`)}" loading="lazy">` : ''}
+    ${gigPics(g)}
     <div><div class="year">Gig memory · ${esc(g.GigYear)}${g.ImageCount > 1 ? ` · 📷 ${g.ImageCount} photos` : ''}</div>
       <strong>${esc(g.Bands || '')}</strong>${g.Venue ? ` at <button class="bandlink" data-venue="${esc(g.Venue)}">${esc(g.Venue)}</button>` : ''}
       ${g.TourName ? `<div class="meta">${esc(g.TourName)}</div>` : ''}

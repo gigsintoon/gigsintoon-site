@@ -1,7 +1,7 @@
 // Moving off SQL, step 2: the public pages' answers worked out from the storage copy (see catalogue.js).
 // Each function here gives exactly what the matching SQL in functions/*.js gives (same fields, same rules
 // for what visitors can see, same order); GET /api/manage/compare checks that, page by page.
-const { buildHandleMap, handlesFor, norm } = require('./handles');
+const { buildHandleMap, handlesFor, addGigTags, norm } = require('./handles');
 const { sortBy, cmp, eqText, ukDay, d10 } = require('./catalogue');
 
 const pad = n => String(n).padStart(2, '0');
@@ -41,7 +41,7 @@ function billOf(s, g) {
 function gigRow(s, g) {
   const imgs = s.imgGig.get(g.GigId) || [];
   return { GigId: g.GigId, GigYear: +d10(g.GigDate).slice(0, 4), GigDate: g.GigDate, TourName: g.TourName, Venue: venueOf(s, g),
-           Bands: billOf(s, g), ImageUrl: firstImg(imgs), ImageCount: imgs.length };
+           Bands: billOf(s, g), ImageUrl: firstImg(imgs), ImageCount: imgs.length, Images: imgs.map(i => i.PublicUrl) };
 }
 
 // @handle -> band, from the write-ups (rows in the database's own order)
@@ -49,13 +49,15 @@ let hm = { snap: null, map: null };
 function handleMap(s) {
   if (hm.snap === s) return hm.map;
   const rows = s.Releases.filter(r => r.WriteUp != null).map(r => ({ BandId: r.BandId, Name: (s.bands.get(r.BandId) || {}).Name, W: String(r.WriteUp).slice(0, 800) }));
-  hm = { snap: s, map: buildHandleMap(rows) };
+  const gigs = s.Gigs.filter(g => g.WriteUp).map(g => ({ text: g.WriteUp,
+    bands: (s.gigBands.get(g.GigId) || []).map(x => ({ id: x.BandId, name: (s.bands.get(x.BandId) || {}).Name })) }));
+  hm = { snap: s, map: addGigTags(buildHandleMap(rows), gigs) };
   return hm.map;
 }
 
 function remembering(s, month, day, T) {
   const list = s.Remembering.filter(x => x.DeathMonth === month && x.DeathDay === day)
-    .map(r => ({ name: r.Name, year: r.DeathYear, age: r.Age, note: r.Note, bands: JSON.parse(r.Bands || '[]') }));
+    .map(r => ({ name: r.Name, year: r.DeathYear, age: r.Age, note: r.Note, image: r.ImageUrl || null, bands: JSON.parse(r.Bands || '[]') }));
   if (!list.length) return [];
   const names = [...new Set(list.flatMap(x => x.bands || []))];
   const ids = new Map();
@@ -64,8 +66,20 @@ function remembering(s, month, day, T) {
     if (!(s.relByBand.get(b.BandId) || []).some(r => visible(r, T))) continue;
     ids.set(b.Name.toLowerCase(), b.BandId);
   }
-  return list.map(x => ({ name: x.name, year: x.year, age: x.age, note: x.note || null,
-    bands: (x.bands || []).filter(b => ids.has(b.toLowerCase())).map(b => ({ name: b, id: ids.get(b.toLowerCase()) })) }));
+  const coverOf = (names) => {
+    for (const n of names) {
+      const id = ids.get(n.toLowerCase()); if (!id) continue;
+      const rel = (s.relByBand.get(id) || []).filter(r => visible(r, T) && (s.imgRel.get(r.ReleaseId) || []).length)
+        .sort((a, b) => a.ReleaseYear - b.ReleaseYear)[0];
+      if (rel) return { url: firstImg(s.imgRel.get(rel.ReleaseId)), alt: `Cover of ${rel.Title} by ${artistOf(s, rel)}` };
+    }
+    return null;
+  };
+  return list.map(x => {
+    const c = x.image ? { url: x.image, alt: x.name } : coverOf(x.bands || []);
+    return { name: x.name, year: x.year, age: x.age, note: x.note || null, image: c ? c.url : null, imageAlt: c ? c.alt : null,
+      bands: (x.bands || []).filter(b => ids.has(b.toLowerCase())).map(b => ({ name: b, id: ids.get(b.toLowerCase()) })) };
+  });
 }
 
 // ---------- the pages ----------
@@ -77,7 +91,7 @@ function onThisDay(s, month, day, all) {
   const gigs = sortBy((s.gigsByMD.get(month + '-' + day) || []).filter(g => all || g.Status === 'Posted').map(g => {
     const imgs = s.imgGig.get(g.GigId) || [];
     return { GigId: g.GigId, GigYear: +d10(g.GigDate).slice(0, 4), GigDate: g.GigDate, TourName: g.TourName, WriteUp: g.WriteUp, Status: g.Status,
-             Venue: venueOf(s, g), Bands: billOf(s, g), ImageUrl: firstImg(imgs), ImageCount: imgs.length, PlaylistUrl: g.PlaylistUrl };
+             Venue: venueOf(s, g), Bands: billOf(s, g), ImageUrl: firstImg(imgs), ImageCount: imgs.length, Images: imgs.map(i => i.PublicUrl), PlaylistUrl: g.PlaylistUrl };
   }), (a, b) => cmp(d10(b.GigDate), d10(a.GigDate)));
   let gigTeasers = [];
   if (!all && !mdReached(month, day, T)) {
@@ -123,7 +137,7 @@ function band(s, id, all) {
   }
   const gigs = sortBy(s.Gigs.filter(g => (s.gigBands.get(g.GigId) || []).some(x => x.BandId === id) && (all || (g.Status === 'Posted' && mdReached(g.GigMonth, g.GigDay, T))))
     .map(g => gigRow(s, g)), (a, b) => cmp(d10(b.GigDate), d10(a.GigDate)));
-  return { band, releases, gigs, handles: handlesFor(map, releases.map(x => x.WriteUp)), admin: all };
+  return { band, releases, gigs, handles: handlesFor(map, [...releases, ...gigs].map(x => x.WriteUp)), admin: all };
 }
 
 function favouritesSource(s) {
@@ -166,9 +180,9 @@ function year(s, y, all) {
   const releases = sortBy(s.Releases.filter(r => r.ReleaseYear === y && (all || visible(r, T))).map(r => relRow(s, r, all, T)),
     (a, b) => cmp(d10(a.ReleaseDate), d10(b.ReleaseDate)), (a, b) => cmp(a.Artist, b.Artist));
   const gigs = sortBy(s.Gigs.filter(g => +d10(g.GigDate).slice(0, 4) === y && (all || g.Status === 'Posted')).map(g => {
-    const r = gigRow(s, g); delete r.ImageCount; return r; }), (a, b) => cmp(d10(a.GigDate), d10(b.GigDate)));
+    const r = gigRow(s, g); delete r.ImageCount; delete r.Images; return r; }), (a, b) => cmp(d10(a.GigDate), d10(b.GigDate)));
   const fav = (favouritesSource(s).years || []).find(f => f.year === y);
-  return { year: y, releases, gigs, favourites: fav && fav.albums ? fav.albums.map(a => norm(a.artist) + '|' + norm(a.title)) : [], handles: handlesFor(handleMap(s), releases.map(x => x.WriteUp)) };
+  return { year: y, releases, gigs, favourites: fav && fav.albums ? fav.albums.map(a => norm(a.artist) + '|' + norm(a.title)) : [], handles: handlesFor(handleMap(s), [...releases, ...(gigs || [])].map(x => x.WriteUp)) };
 }
 
 // "Newcastle University Students' Union" and "Newcastle University" are the same place (REPLACE ignores case in the database)
@@ -252,7 +266,7 @@ function gig(s, id, all) {
   g.Images = (s.imgGig.get(id) || []).map(i => ({ Url: i.PublicUrl, Kind: i.Kind, AltText: i.AltText }));
   try { g.Videos = JSON.parse(g0.VideoJson || '[]'); } catch { g.Videos = []; }
   if (!all) delete g.Status;
-  return { gig: g, admin: all };
+  return { gig: g, handles: handlesFor(handleMap(s), [g.WriteUp]), admin: all };
 }
 
 function links(s, ids) {

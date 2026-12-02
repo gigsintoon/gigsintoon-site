@@ -38,7 +38,8 @@ async function showGig(id) {
   nav(`/?gig=${id}`);
   $('gigBody').innerHTML = '<p class="muted">Loading…</p>';
   try {
-    const { gig: g } = await api(`gigs/${id}`);
+    const gd = await api(`gigs/${id}`);
+    const g = gd.gig; handles = gd.handles || {};
     const d = new Date(g.GigDate);
     const when = `${ordinal(d.getUTCDate())} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
     const bill = g.Bands.map(b => `<button class="bandlink" data-band="${b.BandId}">${esc(b.Name)}</button>`).join(' + ');

@@ -246,3 +246,15 @@ table.league tr.haswin td:first-child{color:var(--accent);font-weight:800}
 .votebanner .vbtext{flex:1}
 .votebanner b{color:var(--accent)}
 .votebanner .vbgo{font-weight:700;color:var(--accent);white-space:nowrap}
+
+/* Outline buttons (Edit write-up, Cancel) readable on the dark background */
+.btn.ghost{background:none;color:var(--text);border:1px solid var(--line);cursor:pointer}.btn.ghost:hover{border-color:var(--accent);color:var(--accent)}
+button.btn{border:0;cursor:pointer;font:inherit;font-weight:700}button.btn.ghost{border:1px solid var(--line)}
+/* Remembering card photo */
+.remember.withpic{display:flex;gap:16px;align-items:flex-start}.remember.withpic>img{width:110px;height:110px;object-fit:cover;border-radius:8px;flex:none;filter:grayscale(.35)}
+/* Gig card photo strip */
+.gslide{position:relative;width:160px;flex:none}.gtrack{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:6px}.gtrack::-webkit-scrollbar{display:none}
+.gig .gtrack img{flex:0 0 100%;width:100%;height:120px;object-fit:cover;scroll-snap-align:start;border-radius:0}
+.gnav{position:absolute;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:20px;line-height:26px;cursor:pointer;padding:0}
+.gnav.prev{left:4px}.gnav.next{right:4px}.gcount{position:absolute;bottom:6px;right:6px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:1px 6px;border-radius:8px}
+@media (max-width:640px){.gslide{width:100%}.gig .gtrack img{height:220px}.remember.withpic>img{width:80px;height:80px}}
