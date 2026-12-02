@@ -77,4 +77,37 @@ function handlesFor(map, texts) {
   return out;
 }
 
-module.exports = { buildHandleMap, handlesFor, norm };
+// Venue and other non-band tags that don't read well when split into words
+const LABELS = {
+  fdarena: 'First Direct Arena', thinktankncl: 'Think Tank', thinktank: 'Think Tank', o2cityhall: 'O2 City Hall',
+  o2academynewcastle: 'O2 Academy Newcastle', o2academynewcasle: 'O2 Academy Newcastle', o2academynewc: 'O2 Academy Newcastle',
+  digitalnewcastle: 'Digital Newcastle', digitalncl: 'Digital Newcastle', arenanewcastle: 'Utilita Arena Newcastle',
+  nxnewcastle: 'NX Newcastle', northumbriasu: 'Northumbria SU', the_central_bar: 'The Central Bar', kerrangtour: 'Kerrang! Tour',
+  gaslightanthem: 'The Gaslight Anthem', gingerwildheart: 'Ginger Wildheart'
+};
+// Strip the bits bands add to their handles ("thehunnaband", "officialsoco", "bfsrocks")
+const bare = t => norm(t).replace(/^(official|real|we are|weare)/, '').replace(/(band|official|music|uk|hq|tweets|rocks|theband|1)$/, '');
+
+// Add the gig write-ups: a tag in a gig write-up that looks like one of that gig's bands links to it,
+// and venue tags get a readable label ({ label }). Release-based matches win.
+function addGigTags(map, gigs) {
+  const out = { ...map };
+  for (const [k, label] of Object.entries(LABELS)) if (!out[k]) out[k] = { label };
+  for (const g of gigs) {
+    for (const m of String(g.text || '').matchAll(TOKEN)) {
+      const k = m[2].toLowerCase();
+      if (out[k] || IGNORE.has(k)) continue;
+      let best = null, bestScore = 0;
+      for (const b of g.bands) {
+        const nb = norm(b.name); if (!nb) continue;
+        const t = norm(k), tb = bare(k);
+        const sc = (t === nb || tb === nb) ? 1 : (tb.length > 2 && (nb.includes(tb) || tb.includes(nb))) ? 0.9 : ratio(nb, tb);
+        if (sc > bestScore) { best = b; bestScore = sc; }
+      }
+      if (best && bestScore >= 0.75) out[k] = { id: best.id, name: best.name };
+    }
+  }
+  return out;
+}
+
+module.exports = { buildHandleMap, handlesFor, addGigTags, norm };

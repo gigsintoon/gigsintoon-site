@@ -607,16 +607,16 @@ async function remembering(request, context) {
   try {
     if (request.method === 'GET') {
       const rows = (await M.read(['Remembering'])).Remembering.slice().sort((a, b) => a.DeathMonth - b.DeathMonth || a.DeathDay - b.DeathDay);
-      return json(rows.map(r => ({ month: r.DeathMonth, day: r.DeathDay, name: r.Name, year: r.DeathYear, age: r.Age, note: r.Note, bands: JSON.parse(r.Bands || '[]') })));
+      return json(rows.map(r => ({ month: r.DeathMonth, day: r.DeathDay, name: r.Name, year: r.DeathYear, age: r.Age, note: r.Note, image: r.ImageUrl || null, bands: JSON.parse(r.Bands || '[]') })));
     }
     const b = await request.json();
     if (!Array.isArray(b)) return json({ ok: false, error: 'Send a list' }, 400);
     const clean = b.filter(r => r.name && r.month >= 1 && r.month <= 12 && r.day >= 1 && r.day <= 31)
       .map(r => ({ month: +r.month, day: +r.day, name: String(r.name).slice(0, 100), year: +r.year || null, age: +r.age || null,
-                   note: r.note ? String(r.note).slice(0, 300) : null, bands: JSON.stringify((r.bands || []).map(String).slice(0, 8)) }));
+                   note: r.note ? String(r.note).slice(0, 300) : null, image: /^https:\/\//.test(r.image || '') ? String(r.image).slice(0, 500) : null, bands: JSON.stringify((r.bands || []).map(String).slice(0, 8)) }));
     await M.change(['Remembering'], t => {
       let id = nextId(t.Remembering, 'RememberId');
-      t.Remembering = clean.map(r => newRow(t, 'Remembering', { RememberId: id++, DeathMonth: r.month, DeathDay: r.day, Name: r.name, DeathYear: r.year, Age: r.age, Note: r.note, Bands: r.bands }));
+      t.Remembering = clean.map(r => newRow(t, 'Remembering', { RememberId: id++, DeathMonth: r.month, DeathDay: r.day, Name: r.name, DeathYear: r.year, Age: r.age, Note: r.note, ImageUrl: r.image, Bands: r.bands }));
     }, 'remembering');
     return json({ ok: true, count: clean.length });
   } catch (err) { context.error(err); return json({ ok: false, error: err.message }, 500); }
