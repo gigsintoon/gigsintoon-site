@@ -14,12 +14,13 @@ cards.json = [{
   "small": "Album" (release type) | "Kung Fu Records Tour" (gig tour, optional),
   "headline": "The Stone Roses",            # band
   "sub": "Second Coming" (release title) | "with Audio Karate & Tsunami Bomb" (gig supports, optional),
-  "box": "Number 4 in the UK albums chart" (one short fact) | venue for gigs,
+  "box": venue for gigs; leave it out for releases (Michael, 4 Dec 2026: band, title,
+         release type and date only – no chart/single/album-count facts on release cards),
   "foot": "32 years ago today" | "New release today" | "24 years ago tonight",
   "image": "https://gigsintoonmedia.blob.core.windows.net/media/..."   # cover or gig photo
 }]
 Needs: pip install playwright pillow && python3 -m playwright install chromium; Inter font installed.
-Only use facts that are in the post's own text. Keep "box" short (about 40 characters).
+Only use facts that are in the post's own text or the site.
 """
 import json, os, sys, html, urllib.request, tempfile
 from playwright.sync_api import sync_playwright
@@ -35,6 +36,7 @@ def wide(c, img, logo):
     fw, fh = (560, 420) if gig else (520, 520)
     sub = f'<div style="font-size:{26 if gig else 38}px;line-height:{1.25 if gig else 1.1};font-weight:800;color:{A}">{e(c.get("sub"))}</div>' if c.get('sub') else ''
     small = f'<div style="font-size:22px;font-weight:600;color:#b8bcc4">{e(c.get("small"))}</div>' if c.get('small') else ''
+    box = f'<div style="background:#1b1d21;border:1px solid #2c2f35;border-radius:14px;padding:14px 20px;font-size:22px;font-weight:600;line-height:1.35">{e(c.get("box"))}</div>' if c.get('box') else ''
     return f'''<html><head><meta charset="utf-8"><style>{CSS}</style></head><body>
 <div style="width:1200px;height:675px;padding:{56 if gig else 64}px;display:flex;gap:{52 if gig else 60}px;align-items:center">
 <div style="flex:none;width:{fw}px;height:{fh}px;border-radius:16px;overflow:hidden;border:5px solid {A};background:#1b1d21"><img src="{img}" style="width:100%;height:100%;object-fit:cover;display:block"></div>
@@ -45,7 +47,7 @@ def wide(c, img, logo):
 {small}
 <div style="font-size:{56 if gig else 50}px;line-height:1.04;font-weight:900">{e(c["headline"])}</div>
 {sub}
-<div style="background:#1b1d21;border:1px solid #2c2f35;border-radius:14px;padding:14px 20px;font-size:22px;font-weight:600;line-height:1.35">{e(c["box"])}</div>
+{box}
 <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 16px;margin-top:6px"><span style="font-size:22px;font-weight:800;color:{A}">{e(c["foot"])}</span><span style="font-size:22px;font-weight:800;color:#b8bcc4">www.gigsintoon.co.uk</span></div>
 </div></div></body></html>'''
 
@@ -54,12 +56,13 @@ def tall(c, img, logo):
     fw, fh = (920, 690) if gig else (800, 800)
     small = f'<div style="font-size:24px;font-weight:700;color:#b8bcc4;letter-spacing:.08em;text-transform:uppercase">{e(c.get("small"))}</div>' if gig and c.get('small') else ''
     sub = f'<div style="font-size:{36 if gig else 42}px;line-height:1.12;font-weight:800;color:{A}">{e(c.get("sub"))}</div>' if c.get('sub') else ''
+    box = f'<span style="background:#1b1d21;border:1px solid #2c2f35;border-radius:10px;padding:10px 18px;font-size:22px;font-weight:600">{e(c.get("box"))}</span>' if c.get('box') else ''
     return f'''<html><head><meta charset="utf-8"><style>{CSS}</style></head><body>
-<div style="width:1080px;height:1350px;padding:48px 80px;display:flex;flex-direction:column;align-items:center;gap:{26 if gig else 24}px">
+<div style="width:1080px;height:1350px;padding:48px 80px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:{26 if gig else 28}px">
 <div style="width:100%;display:flex;align-items:center;justify-content:space-between"><div style="display:flex;align-items:center;gap:16px"><img src="{logo}" style="width:72px;height:72px"><span style="color:{A};font-weight:800;font-size:24px;letter-spacing:.14em;text-transform:uppercase">{e(c["kicker"])}</span></div><span style="font-size:26px;font-weight:800">{e(c["date"])}</span></div>
 <div style="width:{fw}px;height:{fh}px;border-radius:20px;overflow:hidden;border:6px solid {A};background:#1b1d21;flex:none"><img src="{img}" style="width:100%;height:100%;object-fit:cover;display:block"></div>
 <div style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center">{small}<div style="font-size:{72 if gig else 54}px;line-height:1.04;font-weight:900">{e(c["headline"])}</div>{sub}</div>
-<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center"><span style="background:{A};color:#111214;font-weight:900;font-size:22px;padding:10px 18px;border-radius:10px">{e(c["foot"]).upper()}</span><span style="background:#1b1d21;border:1px solid #2c2f35;border-radius:10px;padding:10px 18px;font-size:22px;font-weight:600">{e(c["box"])}</span></div>
+<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center"><span style="background:{A};color:#111214;font-weight:900;font-size:22px;padding:10px 18px;border-radius:10px">{e(c["foot"]).upper()}</span>{box}</div>
 <div style="font-size:38px;font-weight:900">www.gigsintoon.co.uk</div>
 </div></body></html>'''
 
