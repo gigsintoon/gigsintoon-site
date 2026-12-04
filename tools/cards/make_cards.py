@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Gigs in toon branded post images (Dec 2026).
+
+Makes two JPEGs per post in the house style (black #111214, gold #f2b134, Inter):
+  <out>-X.jpg   1200x675  for X and Bluesky
+  <out>-IG.jpg  1080x1350 for Instagram (card only, no second picture)
+
+Usage: python3 make_cards.py cards.json OUTDIR
+cards.json = [{
+  "out": "2026-12-05 Stone Roses",          # file name stem
+  "kind": "release" | "gig",
+  "kicker": "On this day" | "Out today" | "Gig memory",
+  "date": "5 December 1994",
+  "small": "Album" (release type) | "Kung Fu Records Tour" (gig tour, optional),
+  "headline": "The Stone Roses",            # band
+  "sub": "Second Coming" (release title) | "with Audio Karate & Tsunami Bomb" (gig supports, optional),
+  "box": "Number 4 in the UK albums chart" (one short fact) | venue for gigs,
+  "foot": "32 years ago today" | "New release today" | "24 years ago tonight",
+  "image": "https://gigsintoonmedia.blob.core.windows.net/media/..."   # cover or gig photo
+}]
+Needs: pip install playwright pillow && python3 -m playwright install chromium; Inter font installed.
+Only use facts that are in the post's own text. Keep "box" short (about 40 characters).
+"""
+import json, os, sys, html, urllib.request, tempfile
+from playwright.sync_api import sync_playwright
+from PIL import Image
+
+A = '#f2b134'
+LOGO = 'https://gigsintoonmedia.blob.core.windows.net/media/social/Gigs%20in%20toon%20-%20logo.png'
+CSS = "*{box-sizing:border-box;margin:0}body{margin:0;font-family:Inter,sans-serif;color:#ececec;background:#111214}"
+e = lambda s: html.escape(s or '')
+
+def wide(c, img, logo):
+    gig = c['kind'] == 'gig'
+    fw, fh = (560, 420) if gig else (520, 520)
+    sub = f'<div style="font-size:{26 if gig else 38}px;line-height:{1.25 if gig else 1.1};font-weight:800;color:{A}">{e(c.get("sub"))}</div>' if c.get('sub') else ''
+    small = f'<div style="font-size:22px;font-weight:600;color:#b8bcc4">{e(c.get("small"))}</div>' if c.get('small') else ''
+    return f'''<html><head><meta charset="utf-8"><style>{CSS}</style></head><body>
+<div style="width:1200px;height:675px;padding:{56 if gig else 64}px;display:flex;gap:{52 if gig else 60}px;align-items:center">
+<div style="flex:none;width:{fw}px;height:{fh}px;border-radius:16px;overflow:hidden;border:5px solid {A};background:#1b1d21"><img src="{img}" style="width:100%;height:100%;object-fit:cover;display:block"></div>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:{16 if gig else 18}px">
+<div style="display:flex;align-items:center;gap:16px"><img src="{logo}" style="width:76px;height:76px"><div style="display:flex;flex-direction:column;gap:2px">
+<span style="color:{A};font-weight:900;font-size:30px;letter-spacing:.12em;text-transform:uppercase;line-height:1.1">{e(c["kicker"])}</span>
+<span style="font-size:30px;font-weight:800;line-height:1.1">{e(c["date"])}</span></div></div>
+{small}
+<div style="font-size:{56 if gig else 50}px;line-height:1.04;font-weight:900">{e(c["headline"])}</div>
+{sub}
+<div style="background:#1b1d21;border:1px solid #2c2f35;border-radius:14px;padding:14px 20px;font-size:22px;font-weight:600;line-height:1.35">{e(c["box"])}</div>
+<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 16px;margin-top:6px"><span style="font-size:22px;font-weight:800;color:{A}">{e(c["foot"])}</span><span style="font-size:22px;font-weight:800;color:#b8bcc4">www.gigsintoon.co.uk</span></div>
+</div></div></body></html>'''
+
+def tall(c, img, logo):
+    gig = c['kind'] == 'gig'
+    fw, fh = (920, 690) if gig else (800, 800)
+    small = f'<div style="font-size:24px;font-weight:700;color:#b8bcc4;letter-spacing:.08em;text-transform:uppercase">{e(c.get("small"))}</div>' if gig and c.get('small') else ''
+    sub = f'<div style="font-size:{36 if gig else 42}px;line-height:1.12;font-weight:800;color:{A}">{e(c.get("sub"))}</div>' if c.get('sub') else ''
+    return f'''<html><head><meta charset="utf-8"><style>{CSS}</style></head><body>
+<div style="width:1080px;height:1350px;padding:48px 80px;display:flex;flex-direction:column;align-items:center;gap:{26 if gig else 24}px">
+<div style="width:100%;display:flex;align-items:center;justify-content:space-between"><div style="display:flex;align-items:center;gap:16px"><img src="{logo}" style="width:72px;height:72px"><span style="color:{A};font-weight:800;font-size:24px;letter-spacing:.14em;text-transform:uppercase">{e(c["kicker"])}</span></div><span style="font-size:26px;font-weight:800">{e(c["date"])}</span></div>
+<div style="width:{fw}px;height:{fh}px;border-radius:20px;overflow:hidden;border:6px solid {A};background:#1b1d21;flex:none"><img src="{img}" style="width:100%;height:100%;object-fit:cover;display:block"></div>
+<div style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center">{small}<div style="font-size:{72 if gig else 54}px;line-height:1.04;font-weight:900">{e(c["headline"])}</div>{sub}</div>
+<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center"><span style="background:{A};color:#111214;font-weight:900;font-size:22px;padding:10px 18px;border-radius:10px">{e(c["foot"]).upper()}</span><span style="background:#1b1d21;border:1px solid #2c2f35;border-radius:10px;padding:10px 18px;font-size:22px;font-weight:600">{e(c["box"])}</span></div>
+<div style="font-size:38px;font-weight:900">www.gigsintoon.co.uk</div>
+</div></body></html>'''
+
+def fetch(url, path):
+    with urllib.request.urlopen(url, timeout=60) as r, open(path, 'wb') as f: f.write(r.read())
+    return 'file://' + path
+
+def main(spec, outdir):
+    os.makedirs(outdir, exist_ok=True)
+    tmp = tempfile.mkdtemp()
+    logo = fetch(LOGO, os.path.join(tmp, 'logo.png'))
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=['--allow-file-access-from-files'])
+        for i, c in enumerate(json.load(open(spec))):
+            img = fetch(c['image'], os.path.join(tmp, f'img{i}'))
+            for tag, fn, (w, h) in (('X', wide, (1200, 675)), ('IG', tall, (1080, 1350))):
+                page_path = os.path.join(tmp, f'c{i}{tag}.html')
+                open(page_path, 'w').write(fn(c, img, logo))
+                pg = b.new_page(viewport={'width': w, 'height': h})
+                pg.goto('file://' + page_path); pg.wait_for_timeout(400)
+                png = os.path.join(tmp, f'c{i}{tag}.png'); pg.screenshot(path=png); pg.close()
+                out = os.path.join(outdir, f'{c["out"]}-{tag}.jpg')
+                Image.open(png).convert('RGB').save(out, quality=92)
+                print(out)
+        b.close()
+
+if __name__ == '__main__':
+    main(sys.argv[1], sys.argv[2])
