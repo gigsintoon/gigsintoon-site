@@ -8,7 +8,7 @@ Makes two JPEGs per post in the house style (black #111214, gold #f2b134, Inter)
 Usage: python3 make_cards.py cards.json OUTDIR
 cards.json = [{
   "out": "2026-12-05 Stone Roses",          # file name stem
-  "kind": "release" | "gig",
+  "kind": "release" | "gig" | "run",
   "kicker": "On this day" | "Out today" | "Gig memory",
   "date": "5 December 1994",
   "small": "Album" (release type) | "Kung Fu Records Tour" (gig tour, optional),
@@ -19,6 +19,10 @@ cards.json = [{
   "foot": "32 years ago today" | "New release today" | "24 years ago tonight",
   "image": "https://gigsintoonmedia.blob.core.windows.net/media/..."   # cover or gig photo
 }]
+Run posts (kind "run", Dec 2026): two pictures side by side, whole (not cropped):
+  "image" = the route/stats screenshot, "image2" = the music screenshot;
+  kicker "Today's run", date "5 December 2026", headline = e.g. "5K in 27:41" (only from the
+  route screenshot; optional), sub = "Soundtrack: <Band> – <Album>" (optional).
 Needs: pip install playwright pillow && python3 -m playwright install chromium; Inter font installed.
 Only use facts that are in the post's own text or the site.
 """
@@ -66,6 +70,34 @@ def tall(c, img, logo):
 <div style="font-size:38px;font-weight:900">www.gigsintoon.co.uk</div>
 </div></body></html>'''
 
+def run_wide(c, img, img2, logo):
+    head = f'<div style="font-size:44px;line-height:1.05;font-weight:900">{e(c.get("headline"))}</div>' if c.get('headline') else ''
+    sub = f'<div style="font-size:26px;line-height:1.2;font-weight:800;color:{A}">{e(c.get("sub"))}</div>' if c.get('sub') else ''
+    frame = lambda u: f'<div style="flex:1;height:100%;border-radius:14px;overflow:hidden;border:4px solid {A};background:#1b1d21"><img src="{u}" style="width:100%;height:100%;object-fit:contain;display:block"></div>'
+    return f'''<html><head><meta charset="utf-8"><style>{CSS}</style></head><body>
+<div style="width:1200px;height:675px;padding:44px 56px;display:flex;gap:44px;align-items:stretch">
+<div style="flex:none;width:360px;display:flex;flex-direction:column;justify-content:center;gap:18px">
+<div style="display:flex;align-items:center;gap:16px"><img src="{logo}" style="width:72px;height:72px"><div style="display:flex;flex-direction:column;gap:2px">
+<span style="color:{A};font-weight:900;font-size:28px;letter-spacing:.12em;text-transform:uppercase;line-height:1.1">{e(c["kicker"])}</span>
+<span style="font-size:26px;font-weight:800;line-height:1.1">{e(c["date"])}</span></div></div>
+{head}{sub}
+<div style="font-size:22px;font-weight:800;color:#b8bcc4;margin-top:8px">www.gigsintoon.co.uk</div>
+</div>
+<div style="flex:1;min-width:0;display:flex;gap:20px">{frame(img)}{frame(img2)}</div>
+</div></body></html>'''
+
+def run_tall(c, img, img2, logo):
+    head = f'<div style="font-size:56px;line-height:1.05;font-weight:900">{e(c.get("headline"))}</div>' if c.get('headline') else ''
+    sub = f'<div style="font-size:36px;line-height:1.15;font-weight:800;color:{A}">{e(c.get("sub"))}</div>' if c.get('sub') else ''
+    frame = lambda u: f'<div style="flex:1;height:100%;border-radius:18px;overflow:hidden;border:5px solid {A};background:#1b1d21"><img src="{u}" style="width:100%;height:100%;object-fit:contain;display:block"></div>'
+    return f'''<html><head><meta charset="utf-8"><style>{CSS}</style></head><body>
+<div style="width:1080px;height:1350px;padding:48px 60px;display:flex;flex-direction:column;align-items:center;gap:26px">
+<div style="width:100%;display:flex;align-items:center;justify-content:space-between"><div style="display:flex;align-items:center;gap:16px"><img src="{logo}" style="width:72px;height:72px"><span style="color:{A};font-weight:800;font-size:26px;letter-spacing:.14em;text-transform:uppercase">{e(c["kicker"])}</span></div><span style="font-size:26px;font-weight:800">{e(c["date"])}</span></div>
+<div style="width:100%;flex:1;min-height:0;display:flex;gap:24px">{frame(img)}{frame(img2)}</div>
+<div style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center">{head}{sub}</div>
+<div style="font-size:38px;font-weight:900">www.gigsintoon.co.uk</div>
+</div></body></html>'''
+
 def fetch(url, path):
     with urllib.request.urlopen(url, timeout=60) as r, open(path, 'wb') as f: f.write(r.read())
     return 'file://' + path
@@ -78,9 +110,11 @@ def main(spec, outdir):
         b = p.chromium.launch(args=['--allow-file-access-from-files'])
         for i, c in enumerate(json.load(open(spec))):
             img = fetch(c['image'], os.path.join(tmp, f'img{i}'))
-            for tag, fn, (w, h) in (('X', wide, (1200, 675)), ('IG', tall, (1080, 1350))):
+            img2 = fetch(c['image2'], os.path.join(tmp, f'img{i}b')) if c.get('image2') else None
+            run = c['kind'] == 'run'
+            for tag, fn, (w, h) in (('X', run_wide if run else wide, (1200, 675)), ('IG', run_tall if run else tall, (1080, 1350))):
                 page_path = os.path.join(tmp, f'c{i}{tag}.html')
-                open(page_path, 'w').write(fn(c, img, logo))
+                open(page_path, 'w').write(fn(c, img, img2, logo) if run else fn(c, img, logo))
                 pg = b.new_page(viewport={'width': w, 'height': h})
                 pg.goto('file://' + page_path); pg.wait_for_timeout(400)
                 png = os.path.join(tmp, f'c{i}{tag}.png'); pg.screenshot(path=png); pg.close()
