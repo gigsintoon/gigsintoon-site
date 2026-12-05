@@ -57,7 +57,7 @@ function drawVote() {
       const win = d.winners.map(id => byId[id]);
       const top = d.results[0];
       html += `<h2 class="voteh">${win.length > 1 ? "It's a tie!" : 'And the winner is…'}</h2>
-        <div class="votewinners">${win.map(x => `<div class="votewin"><img src="${esc(x.CoverUrl)}" alt="Cover of ${esc(x.Title)} by ${esc(x.Artist)}">
+        <div class="votewinners${win.length > 1 ? ' tie' : ''}" style="--n:${win.length}">${win.map(x => `<div class="votewin"><img src="${esc(x.CoverUrl)}" alt="Cover of ${esc(x.Title)} by ${esc(x.Artist)}">
           <div class="body"><div class="t">🏆 ${esc(x.Title)}</div><div class="a">${esc(x.Artist)} · ${esc(voteDate(x))}${x.ChartPosition ? ' · UK No ' + x.ChartPosition : ''}</div>
           <div><strong>${top.pct}%</strong> of ${d.total} vote${d.total === 1 ? '' : 's'}</div></div></div>`).join('')}</div>`;
     } else if (!d.open) {

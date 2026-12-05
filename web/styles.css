@@ -260,3 +260,7 @@ button.btn{border:0;cursor:pointer;font:inherit;font-weight:700}button.btn.ghost
 @media (max-width:640px){.gslide{width:100%}.gig .gtrack img{height:220px}.remember.withpic>img{width:80px;height:80px}}
 .relform{display:grid;gap:8px}.relform label{display:grid;gap:4px;font-size:14px;color:var(--muted)}.relform .small{font-size:13px}.redit{margin:8px 0 0}
 .syncq .todo{border-left-color:#e08a3c}
+
+/* Tied vote winners side by side (Dec 2026) */
+.votewinners.tie{grid-template-columns:repeat(var(--n),minmax(0,1fr));max-width:860px}.votewinners.tie .votewin{max-width:none}
+@media (max-width:640px){.votewinners.tie .votewin .t{font-size:1.1rem}.votewinners.tie .votewin .body{padding:10px}}
