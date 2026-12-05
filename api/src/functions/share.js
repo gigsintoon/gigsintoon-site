@@ -150,7 +150,7 @@ async function cardImage(kind, key) {
       head = win.length > 1 ? "It's a tie!" : 'The winner is…';
       sub = win.map(w => `${w.Title} – ${w.Artist}`).join(' / ');
       meta = `${word} from ${v.year}` + (res.pct != null && win.length === 1 ? ` · ${res.pct}% of ${v.total} vote${v.total === 1 ? '' : 's'}` : '');
-      if (win.length > 1) quad = win.slice(0, 4).map(w => w.CoverUrl).filter(Boolean);
+      if (win.length > 1) return tieCard(win.slice(0, 4), v, word);   // tied winners side by side (Dec 2026)
     }
   } else return null;
   const { sharp, fetchImage } = require('../shared-releases');
@@ -185,6 +185,36 @@ async function cardImage(kind, key) {
     <text x="${TX + 22}" y="127" ${F} font-size="26" font-weight="800" fill="#111214">${pill}</text>
     ${txt}
     <text x="${W - 60}" y="${H - 42}" text-anchor="end" ${F} font-size="36" font-weight="800" fill="#ececec">Gigs in <tspan fill="#f2b134">toon</tspan></text>
+  </svg>`);
+  return sharp()({ create: { width: W, height: H, channels: 3, background: '#111214' } })
+    .composite([...layers, { input: svg, left: 0, top: 0 }]).jpeg({ quality: 86 }).toBuffer();
+}
+// Vote result when it's a tie: the tied covers side by side, each with its title, band and share of the vote
+async function tieCard(win, v, word) {
+  const { sharp, fetchImage } = require('../shared-releases');
+  const W = 1200, H = 630, n = win.length, gap = 40;
+  const S = n === 2 ? 320 : n === 3 ? 290 : 230;
+  const x0 = Math.round((W - (n * S + (n - 1) * gap)) / 2), top = 150;
+  const F = 'font-family="Arial, Helvetica, sans-serif"';
+  const layers = []; let txt = '';
+  for (const [i, w] of win.entries()) {
+    const x = x0 + i * (S + gap), cx = x + S / 2;
+    try { layers.push({ input: await sharp()(await fetchImage(w.CoverUrl)).resize(S, S, { fit: 'cover' }).jpeg().toBuffer(), left: x, top }); } catch { /* skip */ }
+    txt += `<rect x="${x - 2}" y="${top - 2}" width="${S + 3}" height="${S + 3}" fill="none" stroke="#f2b134" stroke-width="3"/>`;
+    const res = (v.results || []).find(r => r.id === w.ReleaseId) || {};
+    const lines = wrap(w.Title, n === 2 ? 22 : 16, 2);
+    let y = top + S + 40;
+    for (const l of lines) { txt += `<text x="${cx}" y="${y}" text-anchor="middle" ${F} font-size="28" font-weight="800" fill="#f2b134">${esc(l)}</text>`; y += 32; }
+    txt += `<text x="${cx}" y="${y}" text-anchor="middle" ${F} font-size="24" font-weight="600" fill="#ececec">${esc(w.Artist)}${res.pct != null ? ` · ${res.pct}%` : ''}</text>`;
+  }
+  const pill = "THIS WEEK'S VOTE", pw = pill.length * 17 + 44;
+  const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
+    <rect x="60" y="40" width="${pw}" height="46" rx="23" fill="#f2b134"/>
+    <text x="82" y="72" ${F} font-size="26" font-weight="800" fill="#111214">${pill}</text>
+    <text x="${60 + pw + 24}" y="78" ${F} font-size="48" font-weight="800" fill="#ececec">It's a tie!</text>
+    <text x="${W - 60}" y="58" text-anchor="end" ${F} font-size="30" font-weight="800" fill="#ececec">Gigs in <tspan fill="#f2b134">toon</tspan></text>
+    <text x="${W - 60}" y="92" text-anchor="end" ${F} font-size="24" fill="#9aa0a6">${esc(`${word} from ${v.year} · ${v.total} vote${v.total === 1 ? '' : 's'}`)}</text>
+    ${txt}
   </svg>`);
   return sharp()({ create: { width: W, height: H, channels: 3, background: '#111214' } })
     .composite([...layers, { input: svg, left: 0, top: 0 }]).jpeg({ quality: 86 }).toBuffer();
