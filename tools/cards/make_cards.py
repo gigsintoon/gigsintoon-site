@@ -19,6 +19,8 @@ cards.json = [{
   "foot": "32 years ago today" | "New release today" | "24 years ago tonight",
   "image": "https://gigsintoonmedia.blob.core.windows.net/media/..."   # cover or gig photo
 }]
+Releases with two covers (CD1 and CD2, Dec 2026): add "image2" (and optionally
+  "labels": ["CD1", "CD2"]) and both covers sit side by side on the one card.
 Run posts (kind "run", Dec 2026): two pictures side by side, whole (not cropped):
   "image" = the route/stats screenshot, "image2" = the music screenshot;
   kicker "Today's run", date "5 December 2026", headline = e.g. "5K in 27:41" (only from the
@@ -35,7 +37,15 @@ LOGO = 'https://gigsintoonmedia.blob.core.windows.net/media/social/Gigs%20in%20t
 CSS = "*{box-sizing:border-box;margin:0}body{margin:0;font-family:Inter,sans-serif;color:#ececec;background:#111214}"
 e = lambda s: html.escape(s or '')
 
-def wide(c, img, logo):
+def pair(imgs, labels, size, border, radius):
+    """Two covers side by side, each with a small label under it (CD1 / CD2)."""
+    out = ''
+    for i, u in enumerate(imgs):
+        lab = f'<div style="margin-top:10px;text-align:center;font-size:{max(18, size // 14)}px;font-weight:800;color:{A};letter-spacing:.08em">{e(labels[i])}</div>' if labels and i < len(labels) else ''
+        out += f'<div style="flex:none;width:{size}px"><div style="width:{size}px;height:{size}px;border-radius:{radius}px;overflow:hidden;border:{border}px solid {A};background:#1b1d21"><img src="{u}" style="width:100%;height:100%;object-fit:cover;display:block"></div>{lab}</div>'
+    return out
+
+def wide(c, img, logo, img2=None):
     gig = c['kind'] == 'gig'
     fw, fh = (560, 420) if gig else (520, 520)
     sub = f'<div style="font-size:{26 if gig else 38}px;line-height:{1.25 if gig else 1.1};font-weight:800;color:{A}">{e(c.get("sub"))}</div>' if c.get('sub') else ''
@@ -43,7 +53,7 @@ def wide(c, img, logo):
     box = f'<div style="background:#1b1d21;border:1px solid #2c2f35;border-radius:14px;padding:14px 20px;font-size:22px;font-weight:600;line-height:1.35">{e(c.get("box"))}</div>' if c.get('box') else ''
     return f'''<html><head><meta charset="utf-8"><style>{CSS}</style></head><body>
 <div style="width:1200px;height:675px;padding:{56 if gig else 64}px;display:flex;gap:{52 if gig else 60}px;align-items:center">
-<div style="flex:none;width:{fw}px;height:{fh}px;border-radius:16px;overflow:hidden;border:5px solid {A};background:#1b1d21"><img src="{img}" style="width:100%;height:100%;object-fit:cover;display:block"></div>
+{('<div style="flex:none;display:flex;gap:22px;align-items:flex-start">' + pair([img, img2], c.get('labels'), 300, 4, 14) + '</div>') if img2 else f'<div style="flex:none;width:{fw}px;height:{fh}px;border-radius:16px;overflow:hidden;border:5px solid {A};background:#1b1d21"><img src="{img}" style="width:100%;height:100%;object-fit:cover;display:block"></div>'}
 <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:{16 if gig else 18}px">
 <div style="display:flex;align-items:center;gap:16px"><img src="{logo}" style="width:76px;height:76px"><div style="display:flex;flex-direction:column;gap:2px">
 <span style="color:{A};font-weight:900;font-size:30px;letter-spacing:.12em;text-transform:uppercase;line-height:1.1">{e(c["kicker"])}</span>
@@ -55,7 +65,7 @@ def wide(c, img, logo):
 <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 16px;margin-top:6px"><span style="font-size:22px;font-weight:800;color:{A}">{e(c["foot"])}</span><span style="font-size:22px;font-weight:800;color:#b8bcc4">www.gigsintoon.co.uk</span></div>
 </div></div></body></html>'''
 
-def tall(c, img, logo):
+def tall(c, img, logo, img2=None):
     gig = c['kind'] == 'gig'
     fw, fh = (920, 690) if gig else (800, 800)
     small = f'<div style="font-size:24px;font-weight:700;color:#b8bcc4;letter-spacing:.08em;text-transform:uppercase">{e(c.get("small"))}</div>' if gig and c.get('small') else ''
@@ -64,7 +74,7 @@ def tall(c, img, logo):
     return f'''<html><head><meta charset="utf-8"><style>{CSS}</style></head><body>
 <div style="width:1080px;height:1350px;padding:48px 80px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:{26 if gig else 28}px">
 <div style="width:100%;display:flex;align-items:center;justify-content:space-between"><div style="display:flex;align-items:center;gap:16px"><img src="{logo}" style="width:72px;height:72px"><span style="color:{A};font-weight:800;font-size:24px;letter-spacing:.14em;text-transform:uppercase">{e(c["kicker"])}</span></div><span style="font-size:26px;font-weight:800">{e(c["date"])}</span></div>
-<div style="width:{fw}px;height:{fh}px;border-radius:20px;overflow:hidden;border:6px solid {A};background:#1b1d21;flex:none"><img src="{img}" style="width:100%;height:100%;object-fit:cover;display:block"></div>
+{('<div style="display:flex;gap:30px;flex:none">' + pair([img, img2], c.get('labels'), 445, 5, 18) + '</div>') if img2 else f'<div style="width:{fw}px;height:{fh}px;border-radius:20px;overflow:hidden;border:6px solid {A};background:#1b1d21;flex:none"><img src="{img}" style="width:100%;height:100%;object-fit:cover;display:block"></div>'}
 <div style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center">{small}<div style="font-size:{72 if gig else 54}px;line-height:1.04;font-weight:900">{e(c["headline"])}</div>{sub}</div>
 <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center"><span style="background:{A};color:#111214;font-weight:900;font-size:22px;padding:10px 18px;border-radius:10px">{e(c["foot"]).upper()}</span>{box}</div>
 <div style="font-size:38px;font-weight:900">www.gigsintoon.co.uk</div>
@@ -114,7 +124,7 @@ def main(spec, outdir):
             run = c['kind'] == 'run'
             for tag, fn, (w, h) in (('X', run_wide if run else wide, (1200, 675)), ('IG', run_tall if run else tall, (1080, 1350))):
                 page_path = os.path.join(tmp, f'c{i}{tag}.html')
-                open(page_path, 'w').write(fn(c, img, img2, logo) if run else fn(c, img, logo))
+                open(page_path, 'w').write(fn(c, img, img2, logo) if run else fn(c, img, logo, img2))
                 pg = b.new_page(viewport={'width': w, 'height': h})
                 pg.goto('file://' + page_path); pg.wait_for_timeout(400)
                 png = os.path.join(tmp, f'c{i}{tag}.png'); pg.screenshot(path=png); pg.close()
