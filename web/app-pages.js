@@ -58,6 +58,7 @@ async function showGig(id) {
       ${pics ? `<div class="gigpics${g.Images.length > 1 ? ' many' : ''}">${pics}</div>` : ''}
       ${isAdmin && !asVisitor ? `<p><label class="btn addpics">📷 Add photos<input id="addPics" type="file" accept="image/*" multiple hidden></label> <span id="picMsg" class="muted"></span></p>` : ''}
       ${g.WriteUp ? `<div class="writeup">${renderWriteUp(g.WriteUp)}</div>` : ''}
+      ${wentHtml(g.GigId)}
       ${isAdmin && !asVisitor ? `<p><button class="btn ghost" id="editWu">✏️ Edit write-up</button></p>
         <div id="wuBox" hidden><textarea id="wuText" rows="7" style="width:100%;font:inherit;padding:10px;border-radius:8px;background:var(--panel);color:var(--text);border:1px solid var(--line)"></textarea>
         <p><button class="btn" id="wuSave">Save</button> <button class="btn ghost" id="wuCancel">Cancel</button> <span id="wuMsg" class="muted"></span></p></div>` : ''}

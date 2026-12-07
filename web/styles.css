@@ -308,3 +308,26 @@ main#main{min-height:calc(100vh - 120px)}
   .votebanner{gap:10px}.votebanner .vbicon{font-size:18px}.votebanner .long2{display:none}.votebanner .vbgo{font-size:20px}
   .nav{-webkit-mask-image:linear-gradient(to right,#000 82%,transparent);mask-image:linear-gradient(to right,#000 82%,transparent);padding-right:36px}
 }
+
+/* ❤️ and "I was there" (Dec 2026) */
+.react{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #3a3e45;background:transparent;color:var(--text);font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+.react:hover{border-color:var(--accent)}
+.react .ri{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.react.on{background:var(--accent);border-color:var(--accent);color:#111214}
+.react.heart.on .ri{fill:#111214}
+.react .rn:empty{display:none}
+.reactrow{display:flex;align-items:center;gap:10px;margin-top:8px}
+.reactrow .rh{font-size:12px;color:var(--muted)}
+.wentrow{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.wentrow .rq{font-weight:700}
+.wentline{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.wentline .rc{font-size:15px;color:#cfd3d7}.wentline .rc b{color:var(--accent)}
+.gig .wentrow{cursor:default}
+.lovedbox{margin-bottom:28px}
+.lovedbox h2{margin:8px 0 4px}
+ol.loved{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:10px;max-width:640px}
+ol.loved li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;align-items:center;gap:12px}
+ol.loved .lrank{width:24px;text-align:center;font-weight:800;color:var(--accent);font-size:18px}
+ol.loved img,ol.loved .nocover{width:64px;height:64px;border-radius:6px;object-fit:cover;flex:none;background:#26292e}
+ol.loved .ltext{flex:1;min-width:0}
+ol.loved .ltext .artist{font-weight:700}

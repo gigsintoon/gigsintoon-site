@@ -108,6 +108,7 @@ async function showFavourites(year) {
   nav(year ? `/?page=favourites&year=${year}` : '/?page=favourites');
   setMeta(year ? `Albums of the year ${year}` : 'Albums of the year', 'My favourite albums of each year, ranked.');
   $('favBody').innerHTML = '<p class="muted">Loading…</p>';
+  showLoved(lovedPeriod);
   try {
     const fav = await api('favourites');
     const upcoming = fav.upcoming;
@@ -136,6 +137,27 @@ async function showFavourites(year) {
     $('favBody').innerHTML = `<p class="muted">${esc(e.message)}</p>`;
   }
 }
+// Followers' favourites: the releases with the most ❤️ (Dec 2026)
+let lovedPeriod = 'month';
+async function showLoved(period) {
+  lovedPeriod = period;
+  const box = $('lovedBox'); if (!box) return;
+  const tabs = [['month', 'This month'], ['year', 'This year'], ['all', 'All time']].map(([k, l]) =>
+    `<button type="button" class="yearbtn${k === period ? ' on' : ''}" data-loved="${k}" aria-pressed="${k === period}">${l}</button>`).join('');
+  box.innerHTML = `<h2>Followers' favourites</h2><p class="muted">The releases you've loved most – tap ❤️ on any release to add yours.</p><div class="years">${tabs}</div><div id="lovedList"><p class="muted">Loading…</p></div>`;
+  try {
+    const d = await api('reacts/top?period=' + period);
+    $('lovedList').innerHTML = d.list.length
+      ? `<ol class="loved">${d.list.map((r, i) => `<li><span class="lrank">${i + 1}</span>
+          ${r.CoverUrl ? `<img src="${esc(thumb(r.CoverUrl))}" alt="" loading="lazy" width="64" height="64">` : '<div class="nocover"></div>'}
+          <div class="ltext"><button class="artist" data-band="${r.BandId}">${esc(r.Artist)}</button><div class="title">${esc(r.Title)}</div><div class="meta">${esc(r.ReleaseType || '')} · ${r.ReleaseYear}</div></div>
+          <button type="button" class="react heart" data-react="rel" data-id="${r.ReleaseId}" aria-pressed="false" aria-label="Love ${esc(r.Title)}">${HEART_SVG}<span class="rn">${r.Hearts}</span></button></li>`).join('')}</ol>`
+      : `<p class="empty">No hearts yet ${period === 'month' ? 'this month' : period === 'year' ? 'this year' : ''} – tap ❤️ on any release to start the list.</p>`;
+    d.list.forEach(r => { reactCounts.rel[r.ReleaseId] = r.Hearts; });
+  } catch (e) { $('lovedList').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-loved]'); if (b) showLoved(b.dataset.loved); });
+
 function favList(list, ranked) {
   return `<ol class="favs${ranked ? ' ranked' : ''}">${list.map(a => `<li class="fav${ranked && Number(a.rank) === 1 ? ' top' : ''}">
       ${a.cover ? `<img src="${esc(thumb(a.cover))}" alt="" loading="lazy">` : '<div class="nocover"></div>'}
