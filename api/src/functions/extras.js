@@ -135,8 +135,9 @@ app.http('adminUnread', {
   route: 'manage/unread',
   handler: async (request) => {
     if (!isOwner(request)) return json({ error: 'Not allowed.' }, 403);
-    const e = await store.get('meta', 'messages', 'unread').catch(() => null);
-    return json({ unread: e ? Number(e.N) || 0 : null });
+    const [e, m] = await Promise.all([store.get('meta', 'messages', 'unread').catch(() => null), store.get('meta', 'memories', 'pending').catch(() => null)]);
+    const memories = Math.max(0, m ? Number(m.N) || 0 : 0);
+    return json({ unread: e ? (Number(e.N) || 0) + memories : (memories || null), memories });
   }
 });
 

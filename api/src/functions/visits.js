@@ -25,6 +25,17 @@ app.http('hit', {
         await store.incr('surprises', ukDay(), String(b.surprise.id), { Count: 1 }, { Title: t(b.surprise.title), Artist: t(b.surprise.artist), Year: Number(b.surprise.year) || null });
         return { status: 204 };
       }
+      // A fault in a visitor's browser (Dec 2026): what broke, on which page, in which kind of browser – nothing that identifies anyone
+      if (b.jserr && typeof b.jserr === 'object') {
+        const t = (x, n) => String(x || '').replace(/[<>]/g, '').slice(0, n);
+        const msg = t(b.jserr.msg, 300), src = t(String(b.jserr.src || '').replace(/^https:\/\/www\.gigsintoon\.co\.uk/, ''), 200), line = Number(b.jserr.line) || 0;
+        if (!msg || /^Script error\.?$/i.test(msg) || /extension:|ResizeObserver loop/i.test(msg + src)) return { status: 204 };
+        const browser = /iPhone|iPad/.test(ua) ? (/CriOS/.test(ua) ? 'Chrome on iPhone' : 'Safari on iPhone') : /Android/.test(ua) ? (/SamsungBrowser/.test(ua) ? 'Samsung Internet on Android' : /Firefox/.test(ua) ? 'Firefox on Android' : 'Chrome on Android')
+          : /Edg\//.test(ua) ? 'Edge' : /Firefox/.test(ua) ? 'Firefox' : /Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari on Mac' : 'Other';
+        await store.incr('jserrors', ukDay(), crypto.createHash('sha1').update(msg + '|' + src + ':' + line).digest('hex').slice(0, 20), { Count: 1 },
+          { Msg: msg, Src: src, Line: line, Page: t(b.jserr.page, 120), Browser: browser });
+        return { status: 204 };
+      }
       if (b.click) {
         if (CLICKS[b.click]) await store.incr('clicks', ukDay(), b.click, { Count: 1 }, { Name: CLICKS[b.click] });
         return { status: 204 };
@@ -81,6 +92,17 @@ async function reactLog(dayList) {
   return out.sort((a, b) => b.last.localeCompare(a.last));
 }
 
+// Browser faults on the given UK days, most frequent first (Dec 2026)
+async function errorLog(dayList) {
+  const rows = await store.rowsBetween('jserrors', dayList[0], dayList[dayList.length - 1]);
+  const by = new Map();
+  for (const r of rows) {
+    const e = by.get(r.rk) || { msg: r.Msg, src: r.Src, line: r.Line, page: r.Page, browsers: new Set(), count: 0, last: r.pk };
+    e.count += Number(r.Count) || 0; e.browsers.add(r.Browser); if (r.pk > e.last) { e.last = r.pk; e.page = r.Page; } by.set(r.rk, e);
+  }
+  return [...by.values()].map(e => ({ ...e, browsers: [...e.browsers].filter(Boolean) })).sort((a, b) => b.count - a.count).slice(0, 30);
+}
+
 // GET /api/manage/visits?days=30 (owner only) -> page views by day, page and referrer
 app.http('visits', {
   methods: ['GET'],
@@ -116,7 +138,9 @@ app.http('visits', {
       } catch (e) { context.warn('surprises: ' + e.message); }
       let reacts = [];
       try { reacts = await reactLog(yesterday ? [day] : lastDays(days)); } catch (e) { context.warn('reacts: ' + e.message); }
-      return json({ days: yesterday ? 'yesterday' : days, day, byDay, pages, refs, places, last7, clicks, guess, surprises, reacts });
+      let errors = [];
+      try { errors = await errorLog(yesterday ? [day] : lastDays(days)); } catch (e) { context.warn('errors: ' + e.message); }
+      return json({ days: yesterday ? 'yesterday' : days, day, byDay, pages, refs, places, last7, clicks, guess, surprises, reacts, errors });
     } catch (err) {
       return fail(context, err);
     }
@@ -155,7 +179,10 @@ app.http('report', {
         taps = { week, loves: sum('rel'), iWasThere: sum('gig'), topLoved: all.filter(x => x.kind === 'rel').slice(0, 3),
                  topGigs: all.filter(x => x.kind === 'gig').slice(0, 3) };
       } catch (e) { taps = { unavailable: e.message }; }
-      return json({ generated: new Date().toISOString(), visits, unreadMessages: messages, openTodos: todos, siteAdditionsWaiting: additions, guessTheCover: { week, ...guess }, taps, counts });
+      let browserErrors = null, memoriesWaiting = null;
+      try { const ds = []; let d = ukDay(); for (let i = 0; i < 7; i++) { d = dayBefore(d); ds.unshift(d); } browserErrors = (await errorLog(ds)).slice(0, 10); } catch (e) { browserErrors = { unavailable: e.message }; }
+      try { const m = await store.get('meta', 'memories', 'pending'); memoriesWaiting = Math.max(0, m ? Number(m.N) || 0 : 0); } catch { /* leave out */ }
+      return json({ generated: new Date().toISOString(), visits, unreadMessages: messages, openTodos: todos, siteAdditionsWaiting: additions, guessTheCover: { week, ...guess }, taps, browserErrors, memoriesWaiting, counts });
     } catch (err) { return fail(context, err); }
   }
 });

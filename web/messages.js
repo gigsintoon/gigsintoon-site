@@ -34,3 +34,36 @@
     });
     load();
   
+
+// Gig memories waiting for approval (Dec 2026): visitors' memories and photos only show on the gig page once approved here
+(function () {
+  const esc2 = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  let showApproved = false;
+  const card = (m, waiting) => `<div class="msg memcard">
+      <div class="mhead"><b>${esc2(m.name || 'Anonymous')}</b> <span class="muted">· <a href="/?gig=${m.gig}" target="_blank">${esc2(m.gigLabel)}</a> · ${new Date(m.at).toLocaleString('en-GB')}</span>
+        ${waiting ? `<button data-mem="approve" data-pk="${esc2(m.pk)}" data-rk="${esc2(m.rk)}">Approve</button>` : ''}
+        <button data-mem="delete" data-pk="${esc2(m.pk)}" data-rk="${esc2(m.rk)}">${waiting ? 'Delete' : 'Take down'}</button></div>
+      ${m.text ? `<div class="mbody">${esc2(m.text)}</div>` : ''}
+      ${m.hasPhoto ? `<img src="${waiting ? '/api/manage/memory-photo?rk=' + encodeURIComponent(m.rk) : esc2(m.photo)}" alt="Photo sent with this memory" style="max-width:min(100%,420px);border-radius:8px;margin-top:8px;display:block">` : ''}</div>`;
+  async function load() {
+    const box = document.getElementById('memAdmin'); if (!box) return;
+    try {
+      const d = await (await fetch('/api/manage/memories', { cache: 'no-store' })).json();
+      box.innerHTML = `<h2>Gig memories waiting (${d.pending.length})</h2>`
+        + (d.pending.length ? d.pending.map(m => card(m, true)).join('') : '<p class="muted">Nothing waiting.</p>')
+        + `<p><button type="button" id="memShow">${showApproved ? 'Hide' : 'Show'} approved memories (${d.approved.length})</button></p>`
+        + (showApproved ? d.approved.map(m => card(m, false)).join('') : '') + '<h2 style="margin-top:28px">Messages</h2>';
+    } catch { box.innerHTML = ''; }
+  }
+  document.addEventListener('click', async e => {
+    if (e.target.id === 'memShow') { showApproved = !showApproved; load(); return; }
+    const b = e.target.closest('[data-mem]'); if (!b) return;
+    e.stopImmediatePropagation();
+    if (b.dataset.mem === 'delete' && !b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Click again to delete'; return; }
+    b.disabled = true;
+    await fetch('/api/manage/memories', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: b.dataset.mem, pk: b.dataset.pk, rk: b.dataset.rk }) });
+    if (window.updateUnread) window.updateUnread();
+    load();
+  }, true);
+  load();
+})();

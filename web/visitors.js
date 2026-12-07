@@ -77,6 +77,13 @@ function reactsBlock(list, when) {
   return head + `<p class="muted small">${loves} ❤️ and ${went} "I was there" ${esc(when)}.</p>` + days.map(day => `<h4>${d(day)}</h4><ul>${list.filter(r => r.day === day).map(r =>
     `<li>${r.kind === 'rel' ? '❤️' : '🎟️'} ${r.link ? `<a href="${esc(r.link)}">${esc(r.label)}</a>` : esc(r.label)}${r.count > 1 ? ` <span class="muted">× ${r.count}</span>` : ''}</li>`).join('')}</ul>`).join('');
 }
+// Faults in visitors' browsers (added 7 Dec 2026)
+function errorsBlock(list, when) {
+  const head = '<h3>Errors in visitors\' browsers</h3>';
+  if (!list.length) return head + `<p class="muted">No errors ${esc(when)}. 👍</p>`;
+  return head + `<p class="muted small">Ask Claude to look into any that keep happening.</p><ol>${list.map(e =>
+    `<li><code>${esc(e.msg)}</code> <span class="muted">– ${e.count}×${e.src ? ' · ' + esc(e.src) + (e.line ? ':' + e.line : '') : ''} · page ${esc(e.page || '?')} · ${esc((e.browsers || []).join(', '))}</span></li>`).join('')}</ol>`;
+}
 async function loadVisits(days = 30, attempt = 1) {
   $('visitBody').textContent = attempt > 1 ? 'Still loading – the database was asleep, waking it up…' : 'Loading…';
   try {
@@ -116,7 +123,8 @@ async function loadVisits(days = 30, attempt = 1) {
          ${surpriseBlock(v.surprises || [], today ? when : 'in this period')}
          <div class="vcols"><div><h3>Pages</h3>${list(v.pages, 'Path')}</div><div><h3>Came from</h3>${list(v.refs.map(r => /^gigsintoon\.(com|net)$/.test(r.RefHost || '') ? { ...r, RefHost: 'typed ' + r.RefHost + ' (your own address)' } : r), 'RefHost')}</div>
            <div><h3>Where visitors are</h3>${places(v.places || [])}<p class="muted small">Worked out from each visitor's clock setting (time zone), so it's the region rather than an exact town.</p></div></div>
-         ${reactsBlock(v.reacts || [], today ? when : 'in this period')}`
+         ${reactsBlock(v.reacts || [], today ? when : 'in this period')}
+         ${errorsBlock(v.errors || [], today ? when : 'in this period')}`
       : `<p>No visits counted ${today ? when : 'in this period'}${isY ? '' : ' yet'}.</p>`;
     loadVoteStats();
     loadAotyStats();
