@@ -42,6 +42,7 @@ addEventListener('error', e => {
   const img = e.target;
   if (!img || img.tagName !== 'IMG') return;
   const src = img.currentSrc || img.src || '';
+  img.removeAttribute('srcset');
   let m = src.startsWith(MEDIA_BASE + 'thumbs/') && src.slice(MEDIA_BASE.length + 7).match(/^(\d+)\/(.+)$/);
   if (m) { img.src = `/api/thumbnail?w=${m[1]}&p=${encodeURIComponent(decodeURIComponent(m[2]))}`; return; }
   m = src.includes('/api/thumbnail?') && new URL(src).searchParams.get('p');
@@ -136,7 +137,7 @@ function coverHtml(r) {
   const tabs = imgs.length > 1
     ? `<div class="cdtabs">${imgs.map((u, i) => `<button type="button" class="cdtab${i ? '' : ' on'}" data-src="${esc(thumb(u, 640))}">${esc(imageLabel(r, i))}</button>`).join('')}</div>`
     : '';
-  return `<div class="cover"><img src="${esc(thumb(imgs[0], 640))}" alt="Cover of ${esc(r.Title)}" loading="lazy" decoding="async" width="640" height="640">${tabs}</div>`;
+  return `<div class="cover"><img src="${esc(thumb(imgs[0], 320))}" srcset="${esc(thumb(imgs[0], 320))} 320w, ${esc(thumb(imgs[0], 640))} 640w" sizes="(max-width:640px) 40vw, 280px" alt="Cover of ${esc(r.Title)}" loading="lazy" decoding="async" width="640" height="640">${tabs}</div>`;
 }
 
 const relById = {};   // releases on screen, for the owner's Edit form

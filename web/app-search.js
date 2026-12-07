@@ -32,7 +32,7 @@ document.addEventListener('click', e => {
   const tab = e.target.closest('.cdtab');
   if (tab) {
     const cover = tab.closest('.cover');
-    cover.querySelector('img').src = tab.dataset.src;
+    { const im = cover.querySelector('img'); im.removeAttribute('srcset'); im.src = tab.dataset.src; }
     cover.querySelectorAll('.cdtab').forEach(t => t.classList.toggle('on', t === tab));
     return;
   }
