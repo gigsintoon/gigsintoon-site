@@ -50,7 +50,8 @@ function route() {
   else if (p.get('venue')) showVenue(p.get('venue'));
   else if (p.get('page') === 'guess') showGuess();
   else if (p.get('page') === 'surprise') showSurprise();
-  else if (p.get('page') === 'vote') showVote();   // menu link shows once a vote is live
+  else if (p.get('page') === 'vote') showVote();
+  else if (p.get('page') === 'aoty') showAoty();   // albums of the year (Dec 2026)   // menu link shows once a vote is live
   else if (/^\d{2}-\d{2}$/.test(p.get('date') || '')) {
     const [mm, dd] = p.get('date').split('-').map(Number);
     showDay(new Date(Date.UTC(ukToday().getUTCFullYear(), mm - 1, dd)));
