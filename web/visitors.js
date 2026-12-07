@@ -103,7 +103,7 @@ async function loadVisits(days = 30, attempt = 1) {
     const max = Math.max(1, ...v.byDay.map(d => d.Views));
     const bars = v.byDay.map(d => `<div class="vbar" title="${d.ViewDate.slice(0, 10)}: ${d.Views}"><i style="height:${Math.round(d.Views / max * 100)}%"></i></div>`).join('');
     const best = v.byDay.reduce((a, d) => d.Views > (a ? a.Views : 0) ? d : a, null);
-    const list = (rows, k) => rows.length ? '<ol>' + rows.map(r => `<li>${esc(r[k] || '(direct)')} <span class="muted">${r.Views}</span></li>`).join('') + '</ol>' : '<p class="muted">None yet.</p>';
+    const list = (rows, k) => rows.length ? '<ol>' + rows.map(r => `<li>${esc(r[k] || '(direct)')}${r.Label ? ` <span class="muted">(${esc(r.Label)})</span>` : ''} <span class="muted">${r.Views}</span></li>`).join('') + '</ol>' : '<p class="muted">None yet.</p>';
     const today = days === 1 || isY;   // "Today"/"Yesterday" filter: one day's numbers (UK date), no averages or day-by-day bars
     const yd = new Date(Date.now() - (isY ? 2 : 1) * 864e5), yk = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(yd);
     const yest = (v.last7 || []).find(d => d.ViewDate.slice(0, 10) === yk);
