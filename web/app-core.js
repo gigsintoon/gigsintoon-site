@@ -27,6 +27,41 @@ function ukToday() {
   return new Date(Date.UTC(+parts.year, +parts.month - 1, +parts.day));
 }
 function ordinal(n) { const s = ['th','st','nd','rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+// Small copies of covers and photos (Dec 2026): pages load a 320px or 640px copy from storage instead of the
+// full-size original. If a copy hasn't been made yet, the site makes it on the spot (/api/thumbnail), and if even
+// that fails the original is shown – so a picture never goes missing.
+const MEDIA_BASE = 'https://gigsintoonmedia.blob.core.windows.net/media/';
+function thumb(u, w = 320) {
+  u = String(u || '');
+  if (!u.startsWith(MEDIA_BASE)) return u;
+  const rest = u.slice(MEDIA_BASE.length);
+  if (/^(thumbs|social)\//i.test(rest) || !/\.(jpe?g|png|webp)(\?.*)?$/i.test(rest)) return u;
+  return MEDIA_BASE + 'thumbs/' + w + '/' + rest.split('?')[0];
+}
+addEventListener('error', e => {
+  const img = e.target;
+  if (!img || img.tagName !== 'IMG') return;
+  const src = img.currentSrc || img.src || '';
+  let m = src.startsWith(MEDIA_BASE + 'thumbs/') && src.slice(MEDIA_BASE.length + 7).match(/^(\d+)\/(.+)$/);
+  if (m) { img.src = `/api/thumbnail?w=${m[1]}&p=${encodeURIComponent(decodeURIComponent(m[2]))}`; return; }
+  m = src.includes('/api/thumbnail?') && new URL(src).searchParams.get('p');
+  if (m) img.src = MEDIA_BASE + m.split('/').map(encodeURIComponent).join('/');
+}, true);
+// Banners above On this day (Albums of the year, This week's vote) arrive a moment after the page. If the last
+// visit had one, keep a banner-sized space ready so the releases don't jump down when it appears (Dec 2026).
+const BANNER_KEY = 'gitBanner';
+try { if (localStorage.getItem(BANNER_KEY) !== '0') document.getElementById('banners')?.classList.add('reserve'); } catch { /* ignore */ }
+let bannersPending = 2;
+function bannerShown() {
+  try { localStorage.setItem(BANNER_KEY, '1'); } catch { /* ignore */ }
+  document.getElementById('banners')?.classList.remove('reserve');
+}
+function bannerDone() {
+  if (--bannersPending > 0) return;
+  const box = document.getElementById('banners'); if (!box) return;
+  box.classList.remove('reserve');
+  if (!box.querySelector('.votebanner:not([hidden])')) { try { localStorage.setItem(BANNER_KEY, '0'); } catch { /* ignore */ } }
+}
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
 
 // Show "@badreligion" / "#SilverSun" as the band name, linked to the band page.
@@ -99,9 +134,9 @@ function coverHtml(r) {
   const imgs = (r.Images && r.Images.length ? r.Images : (r.CoverUrl ? [r.CoverUrl] : []));
   if (!imgs.length) return '<div class="cover">No cover yet</div>';
   const tabs = imgs.length > 1
-    ? `<div class="cdtabs">${imgs.map((u, i) => `<button type="button" class="cdtab${i ? '' : ' on'}" data-src="${esc(u)}">${esc(imageLabel(r, i))}</button>`).join('')}</div>`
+    ? `<div class="cdtabs">${imgs.map((u, i) => `<button type="button" class="cdtab${i ? '' : ' on'}" data-src="${esc(thumb(u, 640))}">${esc(imageLabel(r, i))}</button>`).join('')}</div>`
     : '';
-  return `<div class="cover"><img src="${esc(imgs[0])}" alt="Cover of ${esc(r.Title)}" loading="lazy">${tabs}</div>`;
+  return `<div class="cover"><img src="${esc(thumb(imgs[0], 640))}" alt="Cover of ${esc(r.Title)}" loading="lazy" decoding="async" width="640" height="640">${tabs}</div>`;
 }
 
 const relById = {};   // releases on screen, for the owner's Edit form
@@ -170,7 +205,7 @@ function rememberCard(x) {
   const yrs = x.year ? new Date().getUTCFullYear() - x.year : null;
   const links = (x.bands || []).map(b => `<button class="bandlink" data-band="${b.id}">${esc(b.name)}</button>`);
   return `<article class="remember${x.image ? ' withpic' : ''}">
-    ${x.image ? `<img src="${esc(x.image)}" alt="${esc(x.imageAlt || x.name)}" loading="lazy">` : ''}<div>
+    ${x.image ? `<img src="${esc(thumb(x.image, 320))}" alt="${esc(x.imageAlt || x.name)}" loading="lazy">` : ''}<div>
     <div class="rk">🕯️ Remembering</div>
     <h3>${esc(x.name)}</h3>
     <p>Died on this day in ${x.year}${x.age ? `, aged ${x.age}` : ''}${yrs ? ` – ${yrs} year${yrs === 1 ? '' : 's'} ago` : ''}.</p>
@@ -192,8 +227,8 @@ function gigPics(g) {
   const alt = `From the night: ${g.Bands || 'gig'}${g.Venue ? ' at ' + g.Venue : ''}, ${g.GigYear}`;
   const list = (g.Images && g.Images.length) ? g.Images : (g.ImageUrl ? [g.ImageUrl] : []);
   if (!list.length) return '';
-  if (list.length === 1) return `<img src="${esc(list[0])}" alt="${esc(alt)}" loading="lazy">`;
-  return `<div class="gslide"><div class="gtrack">${list.map((u, n) => `<img src="${esc(u)}" alt="${esc(alt + ` (photo ${n + 1} of ${list.length})`)}" loading="lazy">`).join('')}</div>
+  if (list.length === 1) return `<img src="${esc(thumb(list[0], 640))}" alt="${esc(alt)}" loading="lazy">`;
+  return `<div class="gslide"><div class="gtrack">${list.map((u, n) => `<img src="${esc(thumb(u, 640))}" alt="${esc(alt + ` (photo ${n + 1} of ${list.length})`)}" loading="lazy">`).join('')}</div>
     <button class="gnav prev" data-gstep="-1" aria-label="Previous photo">‹</button><button class="gnav next" data-gstep="1" aria-label="Next photo">›</button>
     <span class="gcount">1 / ${list.length}</span></div>`;
 }

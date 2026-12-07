@@ -57,20 +57,20 @@ function drawVote() {
       const win = d.winners.map(id => byId[id]);
       const top = d.results[0];
       html += `<h2 class="voteh">${win.length > 1 ? "It's a tie!" : 'And the winner is…'}</h2>
-        <div class="votewinners${win.length > 1 ? ' tie' : ''}" style="--n:${win.length}">${win.map(x => `<div class="votewin"><img src="${esc(x.CoverUrl)}" alt="Cover of ${esc(x.Title)} by ${esc(x.Artist)}">
+        <div class="votewinners${win.length > 1 ? ' tie' : ''}" style="--n:${win.length}">${win.map(x => `<div class="votewin"><img src="${esc(thumb(x.CoverUrl, 640))}" alt="Cover of ${esc(x.Title)} by ${esc(x.Artist)}">
           <div class="body"><div class="t">🏆 ${esc(x.Title)}</div><div class="a">${esc(x.Artist)} · ${esc(voteDate(x))}${x.ChartPosition ? ' · UK No ' + x.ChartPosition : ''}</div>
           <div><strong>${top.pct}%</strong> of ${d.total} vote${d.total === 1 ? '' : 's'}</div></div></div>`).join('')}</div>`;
     } else if (!d.open) {
       html += '<p class="voteintro">Voting has closed – nobody voted this week.</p>';
     } else {
-      html += `<div class="votethanks">${mine ? `<img src="${esc(mine.CoverUrl)}" alt="">` : ''}<div><div class="t">Thanks – your vote's in!</div>
+      html += `<div class="votethanks">${mine ? `<img src="${esc(thumb(mine.CoverUrl))}" alt="">` : ''}<div><div class="t">Thanks – your vote's in!</div>
         ${mine ? `<div class="muted">You picked ${esc(mine.Title)} by ${esc(mine.Artist)}</div>` : ''}</div></div>
         ${d.message ? `<p class="votehidden">${esc(d.message)}</p>` : ''}`;
     }
     if (d.results) {
       html += `<div class="voteresh"><h2 class="voteh">${d.open ? "How it's going" : 'Final standings'}</h2><span class="muted small">${d.total} vote${d.total === 1 ? '' : 's'}${d.open ? ' so far' : ''}</span></div>
         <div class="votebars">${d.results.map((r, i) => { const x = byId[r.id]; const me = r.id === d.voted; const lead = !d.open && d.winners && d.winners.includes(r.id);
-          return `<div class="votebar"><img src="${esc(x.CoverUrl)}" alt=""><div class="b"><div class="l"><span>${esc(x.Title)}${me ? ' <em>· your vote</em>' : ''}</span><span>${r.pct}%</span></div>
+          return `<div class="votebar"><img src="${esc(thumb(x.CoverUrl))}" alt=""><div class="b"><div class="l"><span>${esc(x.Title)}${me ? ' <em>· your vote</em>' : ''}</span><span>${r.pct}%</span></div>
           <div class="track"><i style="width:${r.pct}%" class="${me || lead ? 'mine' : ''}"></i></div></div></div>`; }).join('')}</div>
         <p class="muted small">${d.open ? 'The winner is announced on Saturday at 6pm.' : 'A new vote opens on Monday – it could be albums, singles or EPs from any year.'}</p>`;
     }
@@ -98,7 +98,7 @@ function voteCard(x, w) {
   return `<div class="votecard${sel ? ' sel' : ''}${open ? ' open' : ''}">
     ${canPick ? `<button type="button" class="votepick" data-vpick="${x.ReleaseId}" aria-pressed="${sel}" aria-label="Pick ${esc(x.Title)} by ${esc(x.Artist)}">`
       : `<button type="button" class="votepick" data-vinfo="${x.ReleaseId}" aria-label="About ${esc(x.Title)} by ${esc(x.Artist)}">`}
-      <span class="vc"><img src="${esc(x.CoverUrl)}" alt="Cover of ${esc(x.Title)} by ${esc(x.Artist)}" loading="lazy">${sel ? '<span class="tick">✓</span>' : ''}</span>
+      <span class="vc"><img src="${esc(thumb(x.CoverUrl))}" width="320" height="320" decoding="async" alt="Cover of ${esc(x.Title)} by ${esc(x.Artist)}" loading="lazy">${sel ? '<span class="tick">✓</span>' : ''}</span>
       <span class="vt">${esc(x.Title)}</span><span class="va">${esc(x.Artist)}</span>
       <span class="vm">${esc(voteDate(x))}${x.ChartPosition ? ' · UK No ' + x.ChartPosition : ''}</span>
     </button>
@@ -116,7 +116,7 @@ function votePanel() {
   return `<div class="voteshade" data-vclose></div>
   <div class="votepanel" role="dialog" aria-modal="true" aria-label="${esc(x.Title)} by ${esc(x.Artist)}">
     <button type="button" class="voteclose" data-vclose aria-label="Close">✕</button>
-    <div class="vphead"><img src="${esc(x.CoverUrl)}" alt="Cover of ${esc(x.Title)} by ${esc(x.Artist)}">
+    <div class="vphead"><img src="${esc(thumb(x.CoverUrl))}" alt="Cover of ${esc(x.Title)} by ${esc(x.Artist)}">
       <div><div class="t">${esc(x.Title)}</div><div class="a">${esc(x.Artist)}</div>
       <div class="muted small">${esc(w[0][0].toUpperCase() + w[0].slice(1))} · ${esc(voteDate(x))}${x.ChartPosition ? ' · UK No ' + x.ChartPosition : ''}</div></div></div>
     ${x.WriteUp ? `<div class="lbl">IN MY WORDS</div><div class="writeup">${renderWriteUp(x.WriteUp)}</div>` : ''}
@@ -138,7 +138,7 @@ async function loadLeague() {
     if (!rows.length) html += '<p class="muted">The board starts once the first vote closes on Saturday 5 December.</p>';
     else html += `<div class="leaguewrap"><table class="league"><thead><tr><th>#</th><th>Release</th><th title="Times in a vote">P</th><th title="Won">W</th><th title="Tied">T</th><th title="Lost">L</th><th title="Points">Pts</th></tr></thead><tbody>
       ${rows.map((x, i) => `<tr${x.won || x.drawn ? ' class="haswin"' : ''}><td>${i + 1}</td>
-        <td><div class="lrel"><img src="${esc(x.CoverUrl)}" alt="" loading="lazy"><div><div class="t">${esc(x.Title)}</div><div class="muted small">${esc(x.Artist)} · ${esc(x.ReleaseType)} · ${x.ReleaseYear}</div></div></div></td>
+        <td><div class="lrel"><img src="${esc(thumb(x.CoverUrl))}" alt="" loading="lazy"><div><div class="t">${esc(x.Title)}</div><div class="muted small">${esc(x.Artist)} · ${esc(x.ReleaseType)} · ${x.ReleaseYear}</div></div></div></td>
         <td>${x.played}</td><td>${x.won}</td><td>${x.drawn}</td><td>${x.lost}</td><td><strong>${x.points}</strong></td></tr>`).join('')}
       </tbody></table></div>`;
     $('voteLeague').innerHTML = html;
@@ -156,7 +156,7 @@ async function loadPastVotes() {
       const win = p.winners.map(id => by[id]).filter(Boolean);
       const rest = p.entries.filter(x => !p.winners.includes(x.ReleaseId)).map(x => x.Title);
       const w = VOTE_WORD[p.type] || ['release', 'releases'];
-      return `<div class="votepast">${win[0] ? `<img src="${esc(win[0].CoverUrl)}" alt="">` : ''}<div>
+      return `<div class="votepast">${win[0] ? `<img src="${esc(thumb(win[0].CoverUrl))}" alt="">` : ''}<div>
         <div class="muted small">Week ${p.weekNo} · ${esc(w[1][0].toUpperCase() + w[1].slice(1))} of ${p.year}</div>
         <div class="t">${win.map(x => esc(x.Title)).join(' & ')}</div>
         <div class="small">${esc(win.map(x => x.Artist).join(' & '))}${rest.length ? ' · beat ' + esc(rest.join(', ')) : ''}</div></div></div>`;
@@ -204,8 +204,8 @@ document.addEventListener('keydown', e => {
     const d = await (await fetch('/api/vote')).json();
     if (!d || !d.open || !d.year) return;
     const w = VOTE_WORD[d.type] || ['release', 'releases'];
-    b.innerHTML = `<span class="vbicon">🗳️</span><span class="vbtext"><b>This week's vote:</b> ${esc(w[1][0].toUpperCase() + w[1].slice(1))} from ${esc(String(d.year))} – have your say!</span><span class="vbgo">Vote ›</span>`;
-    b.hidden = false;
+    b.innerHTML = `<span class="vbicon">🗳️</span><span class="vbtext"><b>This week's vote:</b> ${esc(w[1][0].toUpperCase() + w[1].slice(1))} from ${esc(String(d.year))}<span class="long"> – have your say!</span></span><span class="vbgo"><span class="long2">Vote </span>›</span>`;
+    b.hidden = false; bannerShown();
     b.addEventListener('click', e => { if (!e.ctrlKey && !e.metaKey) { e.preventDefault(); showVote(); } });
-  } catch { /* no banner */ }
+  } catch { /* no banner */ } finally { bannerDone(); }
 })();

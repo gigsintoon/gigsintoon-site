@@ -20,8 +20,10 @@
       });
     } catch {}
   };
-  setTimeout(window.updateUnread, 300);
   const slot = document.getElementById('adminBar');
+  // Only ask for the unread count on admin pages; on the main site app.js asks once it knows you're signed in
+  // (visitors used to send this request too, which bounced to the sign-in page – Dec 2026).
+  if (slot && slot.dataset.static !== undefined) setTimeout(window.updateUnread, 300);
   if (slot && slot.dataset.static !== undefined) slot.innerHTML = window.adminBarHtml(`<a class="viewsite" href="/">View site ↗</a>`);
 })();
 // Keep sticky table headers just under the (now taller) header

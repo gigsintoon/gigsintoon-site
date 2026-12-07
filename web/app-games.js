@@ -42,7 +42,7 @@ async function showGuess() {
         <div id="board">${boardHtml(g.board, g.admin)}</div></section>
       ${g.lastBoard && g.lastBoard.length ? `<p class="muted">${T.last}'s winner${g.lastBoard.length > 1 ? 's' : ''}: ${g.lastBoard.map((e, i) => `${['🥇', '🥈', '🥉'][i]} <b>${esc(e.name)}</b> (${e.guesses} guess${e.guesses === 1 ? '' : 'es'}, ${fmtTime(e.ms)})`).join(' &nbsp; ')}</p>` : ''}
       ${last && last.tally.tries ? `<h2>${T.last}'s answer</h2>
-        <div class="fav"><img src="${esc(last.cover)}" alt="" loading="lazy"><div><button class="artist" data-band="${last.bandId}">${esc(last.artist)}</button>
+        <div class="fav"><img src="${esc(thumb(last.cover))}" alt="" loading="lazy"><div><button class="artist" data-band="${last.bandId}">${esc(last.artist)}</button>
         <div class="title">${esc(last.title)} (${last.year})</div><div class="meta">${last.tally.correct} of ${last.tally.tries} guessed it</div></div></div>` : ''}`;
     const img = document.querySelector('.gcover img');
     BLUR.slice(1).forEach(b => { const p = new Image(); p.src = `/api/teaser/${g.id}?b=${b}`; });
@@ -138,7 +138,7 @@ async function showFavourites(year) {
 }
 function favList(list, ranked) {
   return `<ol class="favs${ranked ? ' ranked' : ''}">${list.map(a => `<li class="fav${ranked && Number(a.rank) === 1 ? ' top' : ''}">
-      ${a.cover ? `<img src="${esc(a.cover)}" alt="" loading="lazy">` : '<div class="nocover"></div>'}
+      ${a.cover ? `<img src="${esc(thumb(a.cover))}" alt="" loading="lazy">` : '<div class="nocover"></div>'}
       <div>${ranked && a.rank ? `<span class="rank">${a.rank}</span>` : ''}
         ${a.bandId ? `<button class="artist" data-band="${a.bandId}">${esc(a.artist)}</button>` : `<strong>${esc(a.artist)}</strong>`}
         <div class="title">${esc(a.title)}</div>

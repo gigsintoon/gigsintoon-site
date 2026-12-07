@@ -290,3 +290,21 @@ button.btn{border:0;cursor:pointer;font:inherit;font-weight:700}button.btn.ghost
 /* Tied vote winners side by side (Dec 2026) */
 .votewinners.tie{grid-template-columns:repeat(var(--n),minmax(0,1fr));max-width:860px}.votewinners.tie .votewin{max-width:none}
 @media (max-width:640px){.votewinners.tie .votewin .t{font-size:1.1rem}.votewinners.tie .votewin .body{padding:10px}}
+
+/* Dec 2026 speed/polish pass: keep the footer below the fold while a page loads (it used to jump down as
+   content arrived), banner area that doesn't push the releases down, one slim banner on phones, and a fade
+   on the phone menu so it's clear it scrolls sideways. */
+main#main{min-height:calc(100vh - 120px)}
+.banners{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0 0 14px}
+.banners.reserve{min-height:52px}
+.banners:not(.reserve):not(:has(.votebanner:not([hidden]))){display:none}
+.banners .votebanner{margin:0;padding:10px 14px;height:52px;box-sizing:border-box}
+.banners .votebanner .vbtext{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.votebanner .short{display:none}
+@media (max-width:1099px){.votebanner .long{display:none}.votebanner .short{display:inline}}
+@media (min-width:760px){.banners:has(.votebanner:not([hidden]) ~ .votebanner:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media (max-width:640px){
+  .banners .votebanner:not([hidden]) ~ .votebanner{display:none}
+  .votebanner{gap:10px}.votebanner .vbicon{font-size:18px}.votebanner .long2{display:none}.votebanner .vbgo{font-size:20px}
+  .nav{-webkit-mask-image:linear-gradient(to right,#000 82%,transparent);mask-image:linear-gradient(to right,#000 82%,transparent);padding-right:36px}
+}
