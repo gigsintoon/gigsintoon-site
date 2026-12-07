@@ -160,6 +160,7 @@ function releaseCard(r, { showDate = false, viewYear = null, isToday = false } =
       <div class="meta">${esc([isMoment(r) ? 'Moment in time' : r.ReleaseType, r.ReleaseRegion ? `${r.ReleaseRegion} release` : null, chart, note, r.Label].filter(Boolean).join(' · '))}</div>
       ${r.WriteUp ? `<div class="writeup">${renderWriteUp(r.WriteUp)}</div>` : ''}
       ${listenLinks(r)}
+      ${heartHtml(r)}
       ${status ? `<div class="badges">${status}</div>` : ''}
       ${isAdmin && !asVisitor ? `<p class="redit"><button class="btn ghost" data-redit="${r.ReleaseId}">✏️ Edit</button></p>` : ''}
     </div>
@@ -198,6 +199,81 @@ async function fillListenLinks() {
 }
 new MutationObserver(() => { clearTimeout(linkTimer); linkTimer = setTimeout(fillListenLinks, 60); })
   .observe(document.body, { childList: true, subtree: true });
+
+// ❤️ on releases and "I was there" on gig memories (Dec 2026). No sign-in: this browser gets a random token,
+// remembers what it has tapped, and the site counts one tap per browser.
+const HEART_SVG = '<svg class="ri" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.5-9.3C1.1 7.9 3.3 4.5 6.7 4.5c2.1 0 3.6 1.1 4.3 2.6h2c.7-1.5 2.2-2.6 4.3-2.6 3.4 0 5.6 3.4 4.2 6.7-2 4.7-9.5 9.3-9.5 9.3z"/></svg>';
+const TICKET_SVG = '<svg class="ri" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg>';
+const REACT_KEY = 'gitReacts', TOKEN_KEY = 'gitToken';
+function reactToken() {
+  try {
+    let t = localStorage.getItem(TOKEN_KEY);
+    if (!t) { const a = new Uint8Array(18); crypto.getRandomValues(a); t = [...a].map(x => x.toString(16).padStart(2, '0')).join(''); localStorage.setItem(TOKEN_KEY, t); }
+    return t;
+  } catch { return null; }
+}
+function myReacts() { try { return JSON.parse(localStorage.getItem(REACT_KEY)) || { rel: [], gig: [] }; } catch { return { rel: [], gig: [] }; } }
+function setMine(kind, id, on) {
+  const m = myReacts(); m[kind] = (m[kind] || []).filter(x => x !== id); if (on) m[kind].push(id);
+  if (m[kind].length > 3000) m[kind] = m[kind].slice(-3000);
+  try { localStorage.setItem(REACT_KEY, JSON.stringify(m)); } catch { /* ignore */ }
+}
+const isMine = (kind, id) => (myReacts()[kind] || []).includes(id);
+function heartHtml(r) {
+  if (!r.ReleaseDate || String(r.ReleaseDate).slice(0, 10) > new Date().toISOString().slice(0, 10)) return '';   // not out yet
+  return `<div class="reactrow"><button type="button" class="react heart" data-react="rel" data-id="${r.ReleaseId}" aria-pressed="false" aria-label="Love ${esc(r.Title)}">${HEART_SVG}<span class="rn"></span></button><span class="rh">Tap if you love it</span></div>`;
+}
+function wentHtml(id) {
+  return `<div class="wentrow"><div class="rq">Were you there?</div><div class="wentline"><button type="button" class="react went" data-react="gig" data-id="${id}" aria-pressed="false">${TICKET_SVG}<span class="rl">I was there</span></button><span class="rc"></span></div></div>`;
+}
+const reactCounts = { rel: {}, gig: {} };
+function drawReact(btn) {
+  const kind = btn.dataset.react, id = +btn.dataset.id, on = isMine(kind, id), n = reactCounts[kind][id] || 0;
+  btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  if (kind === 'rel') {
+    btn.querySelector('.rn').textContent = n ? String(n) : '';
+    const h = btn.parentElement.querySelector('.rh'); if (h) h.textContent = on ? 'You love this' : (n ? '' : 'Tap if you love it');
+  } else {
+    btn.querySelector('.rl').textContent = on ? 'I was there ✓' : 'I was there';
+    const row = btn.closest('.wentrow'); row.querySelector('.rq').textContent = on ? 'You were there' : 'Were you there?';
+    row.querySelector('.rc').innerHTML = n ? `<b>${n}</b> ${n === 1 ? 'person was' : 'people were'} there` : 'Be the first to say you were there';
+  }
+}
+let reactTimer = null;
+async function fillReacts() {
+  const btns = [...document.querySelectorAll('.react:not([data-filled])')];
+  if (!btns.length) return;
+  btns.forEach(b => { b.dataset.filled = '1'; drawReact(b); });
+  const want = { rel: new Set(), gig: new Set() };
+  btns.forEach(b => want[b.dataset.react].add(b.dataset.id));
+  try {
+    const d = await api(`reacts?rel=${[...want.rel].join(',')}&gig=${[...want.gig].join(',')}`);
+    for (const k of ['rel', 'gig']) for (const id of want[k]) reactCounts[k][id] = (d[k] || {})[id] || 0;
+    btns.forEach(drawReact);
+  } catch { /* counts just stay hidden */ }
+}
+new MutationObserver(() => { clearTimeout(reactTimer); reactTimer = setTimeout(fillReacts, 80); })
+  .observe(document.body, { childList: true, subtree: true });
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('.react'); if (!btn) return;
+  e.stopPropagation(); e.preventDefault();          // don't open the gig page behind the button
+  if (btn.dataset.busy) return;
+  const kind = btn.dataset.react, id = +btn.dataset.id, on = !isMine(kind, id), t = reactToken();
+  if (!t) return;
+  const before = reactCounts[kind][id] || 0;
+  setMine(kind, id, on); reactCounts[kind][id] = Math.max(0, before + (on ? 1 : -1)); drawReact(btn);
+  btn.dataset.busy = '1';
+  try {
+    const r = await fetch('/api/reacts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, id, on, t }) }).then(x => x.json());
+    if (!r.ok) throw new Error(r.error || 'Could not save');
+    reactCounts[kind][id] = r.n;
+  } catch (err) {
+    setMine(kind, id, !on); reactCounts[kind][id] = before; btn.title = err.message;
+  } finally {
+    delete btn.dataset.busy;
+    document.querySelectorAll(`.react[data-react="${kind}"][data-id="${id}"]`).forEach(drawReact);
+  }
+}, true);
 
 function gigWhen(g) { const d = new Date(g.GigDate); return `${ordinal(d.getUTCDate())} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; }
 function gigCardDated(g) { return gigCard({ ...g, WriteUp: null }).replace(/Gig memory · \d{4}/, `Gig memory · ${gigWhen(g)}`); }
@@ -253,7 +329,8 @@ function gigCard(g) {
       <strong>${esc(g.Bands || '')}</strong>${g.Venue ? ` at <button class="bandlink" data-venue="${esc(g.Venue)}">${esc(g.Venue)}</button>` : ''}
       ${g.TourName ? `<div class="meta">${esc(g.TourName)}</div>` : ''}
       ${g.WriteUp ? `<div class="writeup">${renderWriteUp(shortText(g.WriteUp))}${g.WriteUp.length > SHORT ? ' <span class="more">Read more ›</span>' : ''}</div>` : ''}
-      ${g.PlaylistUrl ? `<p class="gplay"><a href="${esc(g.PlaylistUrl)}" target="_blank" rel="noopener">🎧 Listen to the setlist on Deezer</a></p>` : ''}</div>
+      ${g.PlaylistUrl ? `<p class="gplay"><a href="${esc(g.PlaylistUrl)}" target="_blank" rel="noopener">🎧 Listen to the setlist on Deezer</a></p>` : ''}
+      ${wentHtml(g.GigId)}</div>
   </div>`;
 }
 
