@@ -151,7 +151,7 @@ async function showLoved(period) {
       ? `<ol class="loved">${d.list.map((r, i) => `<li><span class="lrank">${i + 1}</span>
           ${r.CoverUrl ? `<img src="${esc(thumb(r.CoverUrl))}" alt="" loading="lazy" width="64" height="64">` : '<div class="nocover"></div>'}
           <div class="ltext"><button class="artist" data-band="${r.BandId}">${esc(r.Artist)}</button><div class="title">${esc(r.Title)}</div><div class="meta">${esc(r.ReleaseType || '')} · ${r.ReleaseYear}</div></div>
-          <button type="button" class="react heart" data-react="rel" data-id="${r.ReleaseId}" aria-pressed="false" aria-label="Love ${esc(r.Title)}">${HEART_SVG}<span class="rn">${r.Hearts}</span></button></li>`).join('')}</ol>`
+          <button type="button" class="react heart" data-react="rel" data-id="${r.ReleaseId}" data-share="/day/${String(r.ReleaseDate || '').slice(5, 10)}" data-what="${esc(r.Title)} by ${esc(r.Artist)}" aria-pressed="false" aria-label="Love ${esc(r.Title)}">${HEART_SVG}<span class="rn">${r.Hearts}</span></button></li>`).join('')}</ol>`
       : `<p class="empty">No hearts yet ${period === 'month' ? 'this month' : period === 'year' ? 'this year' : ''} – tap ❤️ on any release to start the list.</p>`;
     d.list.forEach(r => { reactCounts.rel[r.ReleaseId] = r.Hearts; });
   } catch (e) { $('lovedList').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }

@@ -1,9 +1,11 @@
 name: Uptime check
-# Every 30 minutes: check the site and its API answer. If anything fails, this run fails and GitHub emails you
+# Every 15 minutes: check the site and its API answer. If anything fails, this run fails and GitHub emails you
 # (GitHub's own scheduler can start runs late at busy times).
+# The calls also keep the site's API awake, so the first visitor after a quiet spell isn't kept waiting
+# while it starts up (Dec 2026 – the repo is public, so these runs cost nothing).
 on:
   schedule:
-    - cron: '7,37 * * * *'
+    - cron: '2,17,32,47 * * * *'
   workflow_dispatch:
 jobs:
   check:
@@ -12,7 +14,7 @@ jobs:
       - run: |
           fail=0
           M=$(TZ=Europe/London date +%-m); D=$(TZ=Europe/London date +%-d)
-          for u in "/" "/api/health" "/api/launch" "/api/week" "/api/onthisday?month=$M&day=$D"; do
+          for u in "/" "/api/health" "/api/launch" "/api/week" "/api/onthisday?month=$M&day=$D" "/api/guess" "/api/vote" "/api/reacts?rel=1"; do
             code=$(curl -sS -m 60 -o body.txt -w "%{http_code}" "https://www.gigsintoon.co.uk$u" || echo 000)
             # one retry after a minute, so a single slow start-up doesn't send an alert
             if [ "$code" != "200" ]; then echo "$u -> $code (retrying)"; sleep 60; code=$(curl -sS -m 60 -o body.txt -w "%{http_code}" "https://www.gigsintoon.co.uk$u" || echo 000); fi

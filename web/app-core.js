@@ -221,10 +221,11 @@ function setMine(kind, id, on) {
 const isMine = (kind, id) => (myReacts()[kind] || []).includes(id);
 function heartHtml(r) {
   if (!r.ReleaseDate || String(r.ReleaseDate).slice(0, 10) > new Date().toISOString().slice(0, 10)) return '';   // not out yet
-  return `<div class="reactrow"><button type="button" class="react heart" data-react="rel" data-id="${r.ReleaseId}" aria-pressed="false" aria-label="Love ${esc(r.Title)}">${HEART_SVG}<span class="rn"></span></button><span class="rh">Tap if you love it</span></div>`;
+  const md = String(r.ReleaseDate).slice(5, 10);
+  return `<div class="reactrow"><button type="button" class="react heart" data-react="rel" data-id="${r.ReleaseId}" data-share="/day/${md}" data-what="${esc(r.Title)} by ${esc(r.Artist)}" aria-pressed="false" aria-label="Love ${esc(r.Title)}">${HEART_SVG}<span class="rn"></span></button><span class="rh">Tap if you love it</span></div>`;
 }
 function wentHtml(id) {
-  return `<div class="wentrow"><div class="rq">Were you there?</div><div class="wentline"><button type="button" class="react went" data-react="gig" data-id="${id}" aria-pressed="false">${TICKET_SVG}<span class="rl">I was there</span></button><span class="rc"></span></div></div>`;
+  return `<div class="wentrow"><div class="rq">Were you there?</div><div class="wentline"><button type="button" class="react went" data-react="gig" data-id="${id}" data-share="/gig/${id}" aria-pressed="false">${TICKET_SVG}<span class="rl">I was there</span></button><span class="rc"></span></div></div>`;
 }
 const reactCounts = { rel: {}, gig: {} };
 function drawReact(btn) {
@@ -267,6 +268,7 @@ document.addEventListener('click', async e => {
     const r = await fetch('/api/reacts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, id, on, t }) }).then(x => x.json());
     if (!r.ok) throw new Error(r.error || 'Could not save');
     reactCounts[kind][id] = r.n;
+    if (on) reactThanks(btn);
   } catch (err) {
     setMine(kind, id, !on); reactCounts[kind][id] = before; btn.title = err.message;
   } finally {
@@ -274,6 +276,23 @@ document.addEventListener('click', async e => {
     document.querySelectorAll(`.react[data-react="${kind}"][data-id="${id}"]`).forEach(drawReact);
   }
 }, true);
+
+// After a ❤️ or "I was there": a short thank-you with share buttons (Dec 2026), like the one after voting
+function reactThanks(btn) {
+  const path = btn.dataset.share; if (!path) return;
+  const url = 'https://www.gigsintoon.co.uk' + path, gig = btn.dataset.react === 'gig';
+  const text = gig ? `I was there! 🎟️ Were you? 👉 ${url}` : `I ❤️ ${btn.dataset.what || 'this one'} – what else came out that day? 👉 ${url}`;
+  let box = document.getElementById('reactToast');
+  if (!box) { box = document.createElement('div'); box.id = 'reactToast'; box.className = 'reacttoast'; box.setAttribute('role', 'status'); document.body.appendChild(box); }
+  box.innerHTML = `<div class="t">${gig ? 'Thanks – you were there!' : 'Thanks for the ❤️'}</div><div class="row">
+    <a href="https://x.com/intent/post?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Share on X</a>
+    <a href="https://bsky.app/intent/compose?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Bluesky</a>
+    <button type="button" data-rt="copy">Copy link</button><button type="button" class="x" data-rt="close" aria-label="Close">×</button></div>`;
+  box.hidden = false;
+  box.querySelector('[data-rt="copy"]').onclick = async e => { try { await navigator.clipboard.writeText(url); e.target.textContent = 'Copied ✓'; } catch { e.target.textContent = url; } };
+  box.querySelector('[data-rt="close"]').onclick = () => { box.hidden = true; };
+  clearTimeout(box._t); box._t = setTimeout(() => { box.hidden = true; }, 12000);
+}
 
 function gigWhen(g) { const d = new Date(g.GigDate); return `${ordinal(d.getUTCDate())} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; }
 function gigCardDated(g) { return gigCard({ ...g, WriteUp: null }).replace(/Gig memory · \d{4}/, `Gig memory · ${gigWhen(g)}`); }

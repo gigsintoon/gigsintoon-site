@@ -158,6 +158,12 @@
       ]
     },
     {
+      "route": "/*.{js,css}",
+      "headers": {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      }
+    },
+    {
       "route": "/*",
       "allowedRoles": [
         "anonymous",
