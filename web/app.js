@@ -36,6 +36,7 @@ function renderAdminBar() {
   if (!isAdmin) return;
   $('adminBar').innerHTML = window.adminBarHtml(`<button id="visitorToggle" type="button" class="ghost">${asVisitor ? 'Viewing as visitor – switch back' : 'View as visitor'}</button>`);
   $('visitorToggle').onclick = () => { asVisitor = !asVisitor; sessionStorageSet('asVisitor', asVisitor ? '1' : '0'); renderAdminBar(); routeNow(); };
+  if (window.updateUnread) window.updateUnread();
 }
 
 function route() {
@@ -134,13 +135,18 @@ function showCountdown(launchAt, serverNow) {
 }
 
 (async () => {
-  let launch = { live: true };
-  try { launch = await (await fetch('/api/launch', { cache: 'no-store' })).json(); } catch { /* assume live */ }
+  // The site has been live since 14 Nov 2026, so draw the page straight away instead of waiting for /api/launch
+  // first (that wait added up to a second before anything appeared – Dec 2026). /api/launch still says whether
+  // you're signed in as the owner; if you are, the page is drawn again with the owner's view.
+  const launchP = fetch('/api/launch', { cache: 'no-store' }).then(r => r.json()).catch(() => ({ live: true }));
+  const early = Date.now() > Date.parse('2026-11-14T12:00:00Z');
+  if (early) { countVisit(); routeNow(); }
+  const launch = await launchP;
   isAdmin = !!launch.owner;
   if (launch.owner === undefined) { try { isAdmin = !!(await (await fetch('/api/me')).json()).owner; } catch { isAdmin = false; } }
   if (isAdmin) { window.__ownerView = true; document.documentElement.classList.remove('noshare'); }
   if (!launch.live && (!isAdmin || asVisitor)) { countVisit('/countdown'); showCountdown(launch.launchAt, launch.now); return; }
-  countVisit();
+  if (!early) { countVisit(); renderAdminBar(); routeNow(); return; }
   renderAdminBar();
-  routeNow();
+  if (isAdmin) routeNow();
 })();

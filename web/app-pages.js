@@ -43,7 +43,7 @@ async function showGig(id) {
     const d = new Date(g.GigDate);
     const when = `${ordinal(d.getUTCDate())} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
     const bill = g.Bands.map(b => `<button class="bandlink" data-band="${b.BandId}">${esc(b.Name)}</button>`).join(' + ');
-    const pics = g.Images.map((i, n) => `<figure><button class="pic" data-pic="${n}" aria-label="View larger"><img src="${esc(i.Url)}" alt="${esc(i.AltText || i.Kind)}" loading="lazy"></button>
+    const pics = g.Images.map((i, n) => `<figure><button class="pic" data-pic="${n}" aria-label="View larger"><img src="${esc(thumb(i.Url, 640))}" alt="${esc(i.AltText || i.Kind)}" loading="lazy"></button>
       ${isAdmin && !asVisitor ? `<button class="ghost picx" data-picx="${esc(i.Url)}" title="Remove this photo">✕</button>` : ''}</figure>`).join('');
     window.__gigPics = g.Images.map(i => i.Url);
     const names = g.Bands.map(b => b.Name);

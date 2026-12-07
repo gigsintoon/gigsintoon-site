@@ -32,12 +32,12 @@ async function showAoty() {
 function aotyTile(a) {
   const on = aotyPicks.some(p => p.id === a.id), full = aotyPicks.length >= aoty.max;
   return `<button type="button" class="aotytile${on ? ' sel' : ''}" data-apick="${a.id}" aria-pressed="${on}" ${!on && full ? 'disabled' : ''}>
-    <span class="vc">${a.cover ? `<img src="${esc(a.cover)}" alt="Cover of ${esc(a.title)} by ${esc(a.artist)}" loading="lazy">` : '<span class="nocov">💿</span>'}${on ? '<span class="tick">✓</span>' : ''}</span>
+    <span class="vc">${a.cover ? `<img src="${esc(thumb(a.cover))}" width="320" height="320" decoding="async" alt="Cover of ${esc(a.title)} by ${esc(a.artist)}" loading="lazy">` : '<span class="nocov">💿</span>'}${on ? '<span class="tick">✓</span>' : ''}</span>
     <span class="vt">${esc(a.title)}</span><span class="va">${esc(a.artist)}</span></button>`;
 }
 function aotyRow(p, i, removable) {
   const a = p.id && aoty.albums.find(x => x.id === p.id);
-  return `<li>${a && a.cover ? `<img src="${esc(a.cover)}" alt="">` : '<span class="nocov">💿</span>'}
+  return `<li>${a && a.cover ? `<img src="${esc(thumb(a.cover))}" alt="">` : '<span class="nocov">💿</span>'}
     <span class="b"><span class="t">${esc(p.title)}</span><span class="a">${esc(p.artist)}</span></span>
     ${removable ? `<button type="button" class="aotyrm" data-arm="${i}" aria-label="Remove ${esc(p.title)}">✕</button>` : ''}</li>`;
 }
@@ -97,14 +97,14 @@ function aotyResults(d) {
   let html = '';
   if (d.michael && d.michael.length) {
     html += `<h2 class="voteh">My albums of ${d.year}</h2><ol class="aotymine">${d.michael.map(x => `<li><span class="n">${x.rank}</span>
-      ${x.cover ? `<img src="${esc(x.cover)}" alt="Cover of ${esc(x.title)} by ${esc(x.artist)}" loading="lazy">` : '<span class="nocov">💿</span>'}
+      ${x.cover ? `<img src="${esc(thumb(x.cover))}" width="320" height="320" decoding="async" alt="Cover of ${esc(x.title)} by ${esc(x.artist)}" loading="lazy">` : '<span class="nocov">💿</span>'}
       <span class="b"><span class="t">${esc(x.title)}</span><span class="a">${x.bandId ? `<a href="/?band=${x.bandId}">${esc(x.artist)}</a>` : esc(x.artist)}</span>
       ${x.note ? `<span class="muted small">${esc(x.note)}</span>` : ''}</span></li>`).join('')}</ol>`;
   } else if (d.owner) html += '<p class="votehidden">Your own list isn\'t on the site yet – send it to Claude and it\'ll be added.</p>';
   const res = d.results || [];
   html += `<div class="voteresh"><h2 class="voteh">The followers' albums of ${d.year}</h2><span class="muted small">${d.voters} ${d.voters === 1 ? 'person' : 'people'} nominated</span></div>`;
   if (!res.length) html += '<p class="muted">Nobody nominated anything this year.</p>';
-  else html += `<div class="votebars">${res.map((x, i) => `<div class="votebar">${x.cover ? `<img src="${esc(x.cover)}" alt="">` : '<span class="nocov sm">💿</span>'}
+  else html += `<div class="votebars">${res.map((x, i) => `<div class="votebar">${x.cover ? `<img src="${esc(thumb(x.cover))}" alt="">` : '<span class="nocov sm">💿</span>'}
     <div class="b"><div class="l"><span>${i + 1}. ${esc(x.title)} <em>· ${esc(x.artist)}</em>${x.hidden ? ' <em>(hidden from visitors)</em>' : ''}</span><span>${x.votes}</span></div>
     <div class="track"><i style="width:${Math.max(4, Math.round(100 * x.votes / res[0].votes))}%" class="${i === 0 ? 'mine' : ''}"></i></div></div></div>`).join('')}</div>
     <p class="muted small">The number is how many people nominated each album.</p>`;
@@ -163,11 +163,11 @@ document.addEventListener('input', e => {
   if (!b) return;
   try {
     const d = await (await fetch('/api/aoty')).json();
-    if (!d || !d.year || (!d.open && !d.resultsOut)) return;
+    if (!d || !d.year || (!d.open && !d.resultsOut)) return;   // (finally still runs)
     b.innerHTML = d.resultsOut
-      ? `<span class="vbicon">🏆</span><span class="vbtext"><b>Albums of ${d.year}:</b> the results are in!</span><span class="vbgo">See them ›</span>`
-      : `<span class="vbicon">💿</span><span class="vbtext"><b>Albums of ${d.year}:</b> what were your favourites? Nominate up to ${d.max}.</span><span class="vbgo">Nominate ›</span>`;
-    b.hidden = false;
+      ? `<span class="vbicon">🏆</span><span class="vbtext"><b>Albums of ${d.year}:</b> the results are in!</span><span class="vbgo"><span class="long2">See them </span>›</span>`
+      : `<span class="vbicon">💿</span><span class="vbtext"><b>Albums of ${d.year}:</b> <span class="long">what were your favourites? Nominate up to ${d.max}.</span><span class="short">pick your top ${d.max}</span></span><span class="vbgo"><span class="long2">Nominate </span>›</span>`;
+    b.hidden = false; bannerShown();
     b.addEventListener('click', e => { if (!e.ctrlKey && !e.metaKey) { e.preventDefault(); showAoty(); } });
-  } catch { /* no banner */ }
+  } catch { /* no banner */ } finally { bannerDone(); }
 })();
