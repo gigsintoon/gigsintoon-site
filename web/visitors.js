@@ -102,7 +102,7 @@ async function loadVisits(days = 30, attempt = 1) {
          ${guessBlock(v.guess, today, when)}
          <div id="voteStats"></div>
          <div id="aotyStats"></div>
-         <h3>Buttons pressed${today ? ' ' + when : ''}</h3>${(v.clicks || []).length ? '<ol>' + v.clicks.map(c => `<li>${esc(c.Name)} <span class="muted">${isY ? c.Count + ' yesterday' : today ? c.Today + ' today' : `${c.Count} in this period · ${c.Last7} in the last 7 days · ${c.Today} today`}</span></li>`).join('') + '</ol>' : `<p class="muted">Nobody has pressed Surprise me ${today ? when : 'in this period'}.</p>`}
+         <h3>Buttons pressed${today ? ' ' + when : ''}</h3>${(v.clicks || []).length ? '<ol>' + v.clicks.map(c => `<li>${esc(c.Name)} <span class="muted">${isY ? c.Count + ' yesterday' : today ? c.Today + ' today' : `${c.Count} in this period · ${c.Last7} in the last 7 days · ${c.Today} today`}</span></li>`).join('') + '</ol>' : `<p class="muted">Nobody has used Surprise me ${today ? when : 'in this period'}.</p>`}
          ${surpriseBlock(v.surprises || [], today ? when : 'in this period')}
          <div class="vcols"><div><h3>Pages</h3>${list(v.pages, 'Path')}</div><div><h3>Came from</h3>${list(v.refs.map(r => /^gigsintoon\.(com|net)$/.test(r.RefHost || '') ? { ...r, RefHost: 'typed ' + r.RefHost + ' (your own address)' } : r), 'RefHost')}</div>
            <div><h3>Where visitors are</h3>${places(v.places || [])}<p class="muted small">Worked out from each visitor's clock setting (time zone), so it's the region rather than an exact town.</p></div></div>`

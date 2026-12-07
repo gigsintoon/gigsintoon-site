@@ -1,7 +1,8 @@
 // Gigs in toon front end, part 5 of 5: Surprise me, admin bar, routing, visit counting, countdown and start-up (loaded last).
 // The five app*.js files share one global scope and load in order (index.html): core, pages, games, search, then app.js.
 // Surprise me: a page showing just the one random release, so it's clear what the surprise is
-async function showSurprise() {
+async function showSurprise(how = 'link') {
+  countClick(how === 'button' ? 'surprise' : 'surpriselink');   // every pick is counted, so the picks and presses always agree
   showOnly('surpriseView');
   setMeta('Surprise me', 'A random release from a lifetime of music – press again for another.');
   $('surpriseBody').innerHTML = '<p class="muted">Picking something…</p>';
@@ -26,8 +27,8 @@ async function showSurprise() {
     $('surpriseDay').onclick = () => showDay(date);
   } catch (e) { $('surpriseBody').innerHTML = `<p class="empty">${esc(e.message)}</p>`; }
 }
-$('surpriseBtn').onclick = () => { countClick('surprise'); showSurprise(); };
-$('surpriseAgain').onclick = () => { countClick('surprise'); showSurprise(); };
+$('surpriseBtn').onclick = () => showSurprise('button');
+$('surpriseAgain').onclick = () => showSurprise('button');
 
 // Admin bits in the header: link to the list page, and "view as visitor"
 function renderAdminBar() {
