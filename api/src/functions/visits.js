@@ -115,6 +115,20 @@ app.http('visits', {
     const day = yesterday ? dayBefore(ukDay()) : ukDay();   // the single day shown by the Today / Yesterday filters
     try {
       const { byDay, pages, refs, places, last7, clicks } = await visitData(days, 20, yesterday ? day : null);
+      // Name the band / gig / day behind short page addresses, e.g. /band/710 (AFI) – Dec 2026
+      try {
+        const s = await require('../catalogue').load();
+        const { gigRow } = require('../fromcatalogue');
+        const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        for (const p of pages) {
+          let m = /^\/band\/(\d+)/.exec(p.Path || '');
+          if (m) { const b = s.bands.get(+m[1]); if (b) p.Label = b.Name; continue; }
+          m = /^\/gig\/(\d+)/.exec(p.Path || '');
+          if (m) { const g = s.gigsById.get(+m[1]); const r = g && gigRow(s, g); if (r) p.Label = `${r.Bands || 'Gig'}${r.Venue ? ', ' + r.Venue : ''} ${String(r.GigDate).slice(0, 4)}`; continue; }
+          m = /^\/day\/(\d\d)-(\d\d)/.exec(p.Path || '');
+          if (m) p.Label = `${+m[2]} ${MON[+m[1] - 1]}`;
+        }
+      } catch (e) { context.warn('page names: ' + e.message); }
       // Guess the cover: everyone who got it right each day (named on the board or not), from the daily tally - storage only
       let guess = null;
       try {
