@@ -79,3 +79,25 @@ app.http('manageCatalogueBackup', {
     } catch (err) { return fail(context, err); }
   }
 });
+
+// GET /api/manage/catalogue-rows?day=YYYY-MM-DD|backup/<name>&table=Releases&key=ReleaseId&ids=1,2 (owner)
+// Reads rows from a dated copy (or kept backup) of the catalogue, e.g. to restore a write-up changed by mistake (Dec 2026).
+app.http('manageCatalogueRows', {
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  route: 'manage/catalogue-rows',
+  handler: async (request, context) => {
+    if (!isOwner(request)) return json({ error: 'Not allowed.' }, 403);
+    try {
+      const day = String(request.query.get('day') || ''), table = String(request.query.get('table') || '');
+      const key = String(request.query.get('key') || ''), ids = String(request.query.get('ids') || '').split(',').filter(Boolean);
+      const base = /^\d{4}-\d{2}-\d{2}$/.test(day) ? `master/${day}/` : /^backup\/[\w.-]{3,60}$/.test(day) ? `${day}/` : null;
+      if (!base || !/^\w{1,40}$/.test(table)) return json({ ok: false, error: 'Give day and table' }, 400);
+      const zlib = require('zlib');
+      const buf = await catalogue().getBlobClient(`${base}${table}.json.gz`).downloadToBuffer();
+      let rows = JSON.parse(zlib.gunzipSync(buf).toString('utf8')).rows || [];
+      if (key && ids.length) rows = rows.filter(r => ids.includes(String(r[key])));
+      return json({ ok: true, rows: rows.slice(0, 500) });
+    } catch (err) { return fail(context, err); }
+  }
+});
