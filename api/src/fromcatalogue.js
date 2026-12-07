@@ -217,7 +217,7 @@ function stats(s) {
 
 function sitemapUrls(s) {
   const T = today();
-  const urls = ['/', '/about', '/contact', '/?page=favourites', '/?page=week', '/?page=stats', '/?page=guess'];
+  const urls = ['/', '/about', '/contact', '/?page=favourites', '/?page=week', '/?page=stats', '/?page=guess', '/?page=aoty'];
   for (let m = 1; m <= 12; m++) for (let d = 1; d <= new Date(Date.UTC(2024, m, 0)).getUTCDate(); d++) urls.push(`/?date=${pad(m)}-${pad(d)}`);
   const V = s.Releases.filter(r => visible(r, T));
   [...new Set(V.map(r => r.BandId))].sort((a, b) => a - b).forEach(id => urls.push(`/?band=${id}`));

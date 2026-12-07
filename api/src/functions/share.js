@@ -95,7 +95,7 @@ ${image === DEFAULT_IMG || c.card ? '<meta property="og:image:width" content="12
 
 // Branded preview pictures for the share links (29 Nov 2026): 1200x630, dark background, the cover or gig photo framed
 // in gold, the day / gig / band in big type and "Gigs in toon" at the bottom, in the style of the social post cards.
-// GET /api/card/day/11-27.jpg, /api/card/gig/150.jpg, /api/card/band/701.jpg, /api/card/vote/open.jpg, /api/card/vote/result.jpg
+// GET /api/card/day/11-27.jpg, /api/card/gig/150.jpg, /api/card/band/701.jpg, /api/card/vote/open.jpg, /api/card/vote/result.jpg, /api/card/aoty/open.jpg
 const wrap = (t, max, lines) => {
   const out = []; let cur = '';
   for (const w of String(t || '').split(/\s+/).filter(Boolean)) {
@@ -152,6 +152,16 @@ async function cardImage(kind, key) {
       meta = `${word} from ${v.year}` + (res.pct != null && win.length === 1 ? ` · ${res.pct}% of ${v.total} vote${v.total === 1 ? '' : 's'}` : '');
       if (win.length > 1) return tieCard(win.slice(0, 4), v, word);   // tied winners side by side (Dec 2026)
     }
+  } else if (kind === 'aoty' && key === 'open') {
+    // Albums of the year nominations (Dec 2026): four of this year's album covers from the site
+    const a = await api('/api/aoty');
+    if (!a || !a.year) return null;
+    const covers = (a.albums || []).filter(x => x.cover);
+    const day = Math.floor(Date.now() / 86400000);   // a different four each day
+    quad = covers.length >= 4 ? [0, 1, 2, 3].map(i => covers[(day * 4 + i) % covers.length].cover) : covers.slice(0, 1).map(x => x.cover);
+    if (quad.length === 1) { img = quad[0]; quad = null; }
+    pill = `ALBUMS OF ${a.year}`; head = `What were your albums of ${a.year}?`;
+    sub = `Nominate up to ${a.max || 5} on the site`; meta = 'Closes 28 Dec · results 31 Dec';
   } else return null;
   const { sharp, fetchImage } = require('../shared-releases');
   const layers = [];
