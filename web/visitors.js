@@ -67,6 +67,16 @@ function surpriseBlock(list, when) {
   return `<h3>Surprise me picks <span class="muted small">(${list.reduce((a, r) => a + r.count, 0)} in total)</span></h3><ol>${list.map(r =>
     `<li>${esc(r.title)} <span class="muted">– ${esc(r.artist)}${r.year ? ' (' + r.year + ')' : ''} · ${d(r.day)}${r.count > 1 ? ' · ' + r.count + ' times' : ''}</span></li>`).join('')}</ol>`;
 }
+// ❤️ and "I was there" taps, day by day (added 7 Dec 2026). Taps that were taken back aren't listed.
+function reactsBlock(list, when) {
+  const head = '<h3>❤️ Loved and 🎟️ "I was there"</h3>';
+  if (!list.length) return head + `<p class="muted">No taps ${esc(when)} yet.</p>`;
+  const d = x => new Date(x + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const days = [...new Set(list.map(r => r.day))];
+  const loves = list.filter(r => r.kind === 'rel').reduce((a, r) => a + r.count, 0), went = list.filter(r => r.kind === 'gig').reduce((a, r) => a + r.count, 0);
+  return head + `<p class="muted small">${loves} ❤️ and ${went} "I was there" ${esc(when)}.</p>` + days.map(day => `<h4>${d(day)}</h4><ul>${list.filter(r => r.day === day).map(r =>
+    `<li>${r.kind === 'rel' ? '❤️' : '🎟️'} ${r.link ? `<a href="${esc(r.link)}">${esc(r.label)}</a>` : esc(r.label)}${r.count > 1 ? ` <span class="muted">× ${r.count}</span>` : ''}</li>`).join('')}</ul>`).join('');
+}
 async function loadVisits(days = 30, attempt = 1) {
   $('visitBody').textContent = attempt > 1 ? 'Still loading – the database was asleep, waking it up…' : 'Loading…';
   try {
@@ -105,7 +115,8 @@ async function loadVisits(days = 30, attempt = 1) {
          <h3>Buttons pressed${today ? ' ' + when : ''}</h3>${(v.clicks || []).length ? '<ol>' + v.clicks.map(c => `<li>${esc(c.Name)} <span class="muted">${isY ? c.Count + ' yesterday' : today ? c.Today + ' today' : `${c.Count} in this period · ${c.Last7} in the last 7 days · ${c.Today} today`}</span></li>`).join('') + '</ol>' : `<p class="muted">Nobody has used Surprise me ${today ? when : 'in this period'}.</p>`}
          ${surpriseBlock(v.surprises || [], today ? when : 'in this period')}
          <div class="vcols"><div><h3>Pages</h3>${list(v.pages, 'Path')}</div><div><h3>Came from</h3>${list(v.refs.map(r => /^gigsintoon\.(com|net)$/.test(r.RefHost || '') ? { ...r, RefHost: 'typed ' + r.RefHost + ' (your own address)' } : r), 'RefHost')}</div>
-           <div><h3>Where visitors are</h3>${places(v.places || [])}<p class="muted small">Worked out from each visitor's clock setting (time zone), so it's the region rather than an exact town.</p></div></div>`
+           <div><h3>Where visitors are</h3>${places(v.places || [])}<p class="muted small">Worked out from each visitor's clock setting (time zone), so it's the region rather than an exact town.</p></div></div>
+         ${reactsBlock(v.reacts || [], today ? when : 'in this period')}`
       : `<p>No visits counted ${today ? when : 'in this period'}${isY ? '' : ' yet'}.</p>`;
     loadVoteStats();
     loadAotyStats();

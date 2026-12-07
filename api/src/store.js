@@ -77,6 +77,14 @@ async function rowsBetween(tableName, from, to) {
   return out;
 }
 
+// Every row in a (small) table – e.g. who tapped ❤️ / "I was there", for the visitors page
+async function allRows(tableName) {
+  const t = await table(tableName);
+  const out = [];
+  for await (const e of t.listEntities()) out.push({ ...e, pk: unkey(e.partitionKey), rk: unkey(e.rowKey) });
+  return out;
+}
+
 // ---------- Blob cache of ready-made answers ----------
 let containerP;
 function cacheContainer() {
@@ -153,4 +161,4 @@ async function cachedUrls() {
   return out;
 }
 
-module.exports = { versions, incr, get, put, insertIfNew, del, rows, rowsBetween, key, unkey, dataVersion, bumpVersion, getCached, getStale, setCached, cachedUrls };
+module.exports = { versions, incr, get, put, insertIfNew, del, rows, rowsBetween, allRows, key, unkey, dataVersion, bumpVersion, getCached, getStale, setCached, cachedUrls };
