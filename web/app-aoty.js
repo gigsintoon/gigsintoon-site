@@ -9,7 +9,9 @@ const aotyDate = iso => new Date(Date.parse(iso) - 60000).toLocaleDateString('en
 
 async function showAoty() {
   showOnly('aotyView');
-  nav('/?page=aoty');
+  // /?page=aoty&results=1 opens the owner's results preview straight away (link on the visitors page)
+  if (new URLSearchParams(location.search).get('results') === '1') aotyPreview = true;
+  nav('/?page=aoty' + (aotyPreview ? '&results=1' : ''));
   $('aotyBody').innerHTML = '<p class="muted">Loading…</p>';
   try {
     const t = aotyToken();

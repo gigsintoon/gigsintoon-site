@@ -175,9 +175,12 @@ app.http('aoty', {
       } else if (owner) {
         voters = rows.filter(r => r.rk.startsWith('nom-')).length;
       }
+      // owner: how many albums have been nominated in all (each person can nominate up to 5)
+      let picks = null;
+      if (owner && rows) picks = rows.filter(r => r.rk.startsWith('nom-')).reduce((n, r) => { try { return n + JSON.parse(r.Picks || '[]').length; } catch { return n; } }, 0);
       return json({
         year: YEAR, max: MAX, open, closesAt: closesAt.toISOString(), resultsAt: resultsAt.toISOString(), resultsOut, serverNow: now.toISOString(),
-        albums, token, mine, message, voters, results, michael, owner
+        albums, token, mine, message, voters, picks, results, michael, owner
       });
     } catch (err) {
       context.error(err);
