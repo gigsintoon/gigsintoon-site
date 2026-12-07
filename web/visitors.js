@@ -47,6 +47,19 @@ async function loadVoteStats() {
       <p><b>${total}</b> vote${total === 1 ? '' : 's'} so far</p>${rows ? '<ol>' + rows + '</ol>' : '<p class="muted">No votes yet.</p>'}`;
   } catch { box.innerHTML = ''; }
 }
+// Albums of the year: nominations so far, with a link to the results (owner only) – added 7 Dec 2026
+async function loadAotyStats() {
+  const box = $('aotyStats');
+  if (!box) return;
+  try {
+    const d = await fetch('/api/aoty', { cache: 'no-store' }).then(r => r.ok ? r.json() : null);
+    if (!d || !d.year || d.voters == null) { box.innerHTML = ''; return; }
+    const closes = new Date(Date.parse(d.closesAt) - 60000).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' });
+    box.innerHTML = `<h3>Albums of ${d.year} <span class="muted small">(${d.open ? 'nominations close ' + closes + ' at midnight' : 'nominations closed'})</span></h3>
+      <p><b>${d.voters}</b> ${d.voters === 1 ? 'person has' : 'people have'} nominated · <b>${d.picks || 0}</b> album${d.picks === 1 ? '' : 's'} nominated in all</p>
+      <p><a href="/?page=aoty&results=1">See the results so far ›</a> <span class="muted small">(only you can see them until 31 Dec)</span></p>`;
+  } catch { box.innerHTML = ''; }
+}
 // What Surprise me landed on (added 30 Nov 2026)
 function surpriseBlock(list, when) {
   if (!list.length) return `<h3>Surprise me picks</h3><p class="muted">Nothing picked ${esc(when)} yet.</p>`;
@@ -88,12 +101,14 @@ async function loadVisits(days = 30, attempt = 1) {
          ${today ? '' : `<h3>Every day in this period</h3><div class="vbars">${bars}</div>`}
          ${guessBlock(v.guess, today, when)}
          <div id="voteStats"></div>
+         <div id="aotyStats"></div>
          <h3>Buttons pressed${today ? ' ' + when : ''}</h3>${(v.clicks || []).length ? '<ol>' + v.clicks.map(c => `<li>${esc(c.Name)} <span class="muted">${isY ? c.Count + ' yesterday' : today ? c.Today + ' today' : `${c.Count} in this period · ${c.Last7} in the last 7 days · ${c.Today} today`}</span></li>`).join('') + '</ol>' : `<p class="muted">Nobody has pressed Surprise me ${today ? when : 'in this period'}.</p>`}
          ${surpriseBlock(v.surprises || [], today ? when : 'in this period')}
          <div class="vcols"><div><h3>Pages</h3>${list(v.pages, 'Path')}</div><div><h3>Came from</h3>${list(v.refs.map(r => /^gigsintoon\.(com|net)$/.test(r.RefHost || '') ? { ...r, RefHost: 'typed ' + r.RefHost + ' (your own address)' } : r), 'RefHost')}</div>
            <div><h3>Where visitors are</h3>${places(v.places || [])}<p class="muted small">Worked out from each visitor's clock setting (time zone), so it's the region rather than an exact town.</p></div></div>`
       : `<p>No visits counted ${today ? when : 'in this period'}${isY ? '' : ' yet'}.</p>`;
     loadVoteStats();
+    loadAotyStats();
   } catch {
     // Signed out? The site then sends the request off to the Microsoft sign-in page, which shows up here as a failed request.
     const me = await fetch('/api/me', { cache: 'no-store' }).then(x => x.json()).catch(() => null);
