@@ -53,7 +53,9 @@ function siteAlbums(s) {
     if (r.ReleaseType !== 'Album' || r.ReleaseYear !== YEAR || !fc.visible(r, Td)) continue;
     const b = s.bands.get(r.BandId) || {};
     if (b.NeverPost || NEVER.test(String(b.Name || '').trim())) continue;
+    if (/anniversary|re-?issue|remaster/i.test(r.Title)) continue;   // reissues of older albums aren't albums of this year
     const x = fc.relRow(s, r, false, Td);
+    if (out.some(o => keyOf(o.artist, o.title) === keyOf(x.Artist, x.Title))) continue;   // same album on two dates/formats
     out.push({ id: x.ReleaseId, artist: x.Artist, title: x.Title, cover: x.CoverUrl, month: x.ReleaseMonth, day: x.ReleaseDay, bandId: x.BandId });
   }
   return out.sort((a, b) => a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title));
