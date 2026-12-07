@@ -251,7 +251,7 @@ app.http('share', {
     // The address the visitor (or crawler) asked for, e.g. https://www.gigsintoon.co.uk/gig/150
     let path = '';
     try { path = new URL(request.headers.get('x-ms-original-url') || '', BASE).pathname; } catch { }
-    if (!/^\/(gig|day|band)\//.test(path)) path = '/' + String(request.query.get('p') || '').replace(/^\/+/, '');
+    if (!/^\/(gig|day|band)\/|^\/aoty\/?$/.test(path)) path = '/' + String(request.query.get('p') || '').replace(/^\/+/, '');
     // Albums of the year (Dec 2026): /aoty -> the nominations page, with its own preview card
     if (/^\/aoty\/?$/.test(path)) {
       const a = await api('/api/aoty') || {};

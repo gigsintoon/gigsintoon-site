@@ -4,7 +4,7 @@
   if (!bar) return;
   const here = location.pathname.replace(/\.html$/, '').replace(/\/$/, '');
   const links = [['On this day', '/'], ['Favourites', '/?page=favourites'], ['This week', '/?page=week'], ['Stats', '/?page=stats'],
-                 ['Guess the cover', '/?page=guess'], ['Weekly vote', '/?page=vote'], ['About', '/about'], ['Contact', '/contact']];
+                 ['Guess the cover', '/?page=guess'], ['Weekly vote', '/?page=vote'], ['Albums of 2026', '/?page=aoty'], ['About', '/about'], ['Contact', '/contact']];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   bar.innerHTML = `<a class="brand" href="/">Gigs in <span>toon</span></a>
     <nav class="nav">${links.map(([t, h]) => `<a href="${h}"${h === here ? ' class="on" aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
