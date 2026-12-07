@@ -83,7 +83,38 @@ app.http('visits', {
           .map(r => ({ day: r.pk, id: Number(r.rk), title: r.Title, artist: r.Artist, year: r.Year, count: Number(r.Count) || 0, at: r.timestamp }))
           .sort((a, b) => (b.day + (b.at || '')).localeCompare(a.day + (a.at || ''))).slice(0, 100);
       } catch (e) { context.warn('surprises: ' + e.message); }
-      return json({ days: yesterday ? 'yesterday' : days, day, byDay, pages, refs, places, last7, clicks, guess, surprises });
+      // ❤️ and "I was there" taps in the period (Dec 2026): one row per day per release/gig, newest first.
+      // Each tap is kept until it's taken back, so these are taps that still stand.
+      let reacts = [];
+      try {
+        const inPeriod = new Set(yesterday ? [day] : lastDays(days));
+        const ukOf = iso => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+        const by = new Map();
+        for (const r of await store.allRows('reactwho')) {
+          if (!r.at) continue;
+          const d = ukOf(r.at); if (!inPeriod.has(d)) continue;
+          const [kind, id] = r.pk.split('-'); const k = `${d}|${kind}|${id}`;
+          const e = by.get(k) || { day: d, kind, id: Number(id), count: 0, last: '' };
+          e.count++; if (r.at > e.last) e.last = r.at; by.set(k, e);
+        }
+        if (by.size) {
+          const s = await require('../catalogue').load();
+          for (const e of by.values()) {
+            if (e.kind === 'rel') {
+              const x = s.relById.get(e.id); const b = x && s.bands.get(x.BandId);
+              e.label = x ? `${x.Title} – ${(b && b.Name) || ''}${x.ReleaseYear ? ' (' + x.ReleaseYear + ')' : ''}` : 'Release ' + e.id;
+              e.link = x ? `/?date=${String(x.ReleaseMonth).padStart(2, '0')}-${String(x.ReleaseDay).padStart(2, '0')}` : null;
+            } else {
+              const g = s.gigsById.get(e.id); const r = g && require('../fromcatalogue').gigRow(s, g);
+              e.label = r ? `${r.Bands || 'Gig'}${r.Venue ? ' – ' + r.Venue : ''} (${String(r.GigDate).slice(0, 10).split('-').reverse().join('/')})` : 'Gig ' + e.id;
+              e.link = '/?gig=' + e.id;
+            }
+            reacts.push(e);
+          }
+          reacts.sort((a, b) => b.last.localeCompare(a.last));
+        }
+      } catch (e) { context.warn('reacts: ' + e.message); }
+      return json({ days: yesterday ? 'yesterday' : days, day, byDay, pages, refs, places, last7, clicks, guess, surprises, reacts });
     } catch (err) {
       return fail(context, err);
     }

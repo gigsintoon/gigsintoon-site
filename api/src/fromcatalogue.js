@@ -300,4 +300,4 @@ function roundup(s, month, day) {
 }
 
 module.exports = { relRow, handleMap, visible, today, onThisDay, searchAll, search, band, favourites, favouritesSource, yearsList, year, stats, sitemapUrls, venue, week, randomPool,
-                   gig, links, teaserUrl, teaserMap, pageLists, roundup };
+                   gig, gigRow, links, teaserUrl, teaserMap, pageLists, roundup };
