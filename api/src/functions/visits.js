@@ -18,7 +18,7 @@ app.http('hit', {
     try {
       const b = await request.json().catch(() => ({}));
       // A button press (e.g. "Surprise me") is counted on its own, not as a page view
-      const CLICKS = { surprise: 'Surprise me' };
+      const CLICKS = { surprise: 'Surprise me', surpriselink: 'Surprise me (opened from a link, e.g. a social post)' };
       // What Surprise me landed on (30 Nov 2026) – one row per release per day, shown on the visitors page
       if (b.surprise && Number.isInteger(b.surprise.id)) {
         const t = x => String(x || '').replace(/[<>]/g, '').slice(0, 120);

@@ -174,7 +174,7 @@ async function showDay(date) {
       + teasers.map(teaserCard).join('')
       || ($('gigs').innerHTML ? '<p class="empty">Nothing recorded for this day yet.</p>' : emptyDayCard(m, d));
     const emptyBtn = document.getElementById('emptySurprise');
-    if (emptyBtn) emptyBtn.onclick = () => showSurprise();
+    if (emptyBtn) emptyBtn.onclick = () => showSurprise('button');
     const jokeBtn = document.getElementById('emptyAnother');
     if (jokeBtn) jokeBtn.onclick = () => { const p = document.getElementById('emptyJoke'); if (p) p.innerHTML = pickJoke(p.dataset.i); };
     if (teasers.length) $('daySummary').textContent += `${n ? ' · ' : ''}${teasers.length} still to come – guess them from the clues`;
