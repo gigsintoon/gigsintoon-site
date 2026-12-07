@@ -92,6 +92,11 @@ app.http('adminRelease', {
 // POST /api/manage/upload?path=11 - November/11th/Band - Title.jpg   body: the image bytes
 // or  POST /api/manage/upload?path=...&url=https://...   (the site downloads the image itself)
 // Saves the image into the media container and returns its permanent public URL.
+// When a picture is replaced (same name), throw away its small copies so the site makes fresh ones (Dec 2026)
+async function dropThumbs(path) {
+  await Promise.all([320, 640].map(w => mediaContainer().getBlockBlobClient(`thumbs/${w}/${path}`).deleteIfExists().catch(() => {})));
+}
+
 app.http('adminUpload', {
   methods: ['POST'],
   authLevel: 'anonymous',
@@ -116,6 +121,7 @@ app.http('adminUpload', {
       }
       if (!buf.length) return json({ ok: false, error: 'The upload was empty.' }, 400);
       await mediaContainer().getBlockBlobClient(path).uploadData(buf, { blobHTTPHeaders: { blobContentType: CONTENT_TYPES[ext] } });
+      await dropThumbs(path);
       return json({ ok: true, path, bytes: buf.length, url: mediaBaseUrl() + path.split('/').map(encodeURIComponent).join('/') });
     } catch (err) {
       return failDetail(context, err);
@@ -155,6 +161,7 @@ app.http('adminMediaDelete', {
           const blob = c.getBlobClient(p);
           if (body.confirm === true) {
             const r = await blob.deleteIfExists();
+            if (!/^thumbs\//.test(p)) await dropThumbs(p);
             (r.succeeded ? result.deleted : result.notFound).push(p);
           } else if (listed || await blob.exists()) result.wouldDelete.push(p);
           else result.notFound.push(p);
@@ -215,6 +222,7 @@ app.http('adminMediaCopy', {
       if (!(await src.exists())) return json({ ok: false, error: 'Source not found' }, 404);
       const props = await src.getProperties();
       await c.getBlockBlobClient(to).uploadData(await src.downloadToBuffer(), { blobHTTPHeaders: { blobContentType: props.contentType } });
+      await dropThumbs(to);
       return json({ ok: true, from, to, url: mediaBaseUrl() + to.split('/').map(encodeURIComponent).join('/') });
     } catch (err) {
       return failDetail(context, err);
@@ -389,6 +397,7 @@ app.http('adminUploadLink', {
     if (!path || !CONTENT_TYPES[ext]) return json({ ok: false, error: 'Give ?path= ending in .jpg, .jpeg, .png, .webp, .gif or .jfif' }, 400);
     try {
       const blob = mediaContainer().getBlockBlobClient(path);
+      await dropThumbs(path);
       const uploadUrl = await blob.generateSasUrl({ permissions: BlobSASPermissions.parse('cw'),
         startsOn: new Date(Date.now() - 60 * 1000), expiresOn: new Date(Date.now() + 15 * 60 * 1000),
         contentType: CONTENT_TYPES[ext] });
