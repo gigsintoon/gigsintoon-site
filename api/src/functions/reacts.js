@@ -92,6 +92,9 @@ app.http('reactsTop', {
     try {
       const period = ['month', 'year', 'all'].includes(request.query.get('period')) ? request.query.get('period') : 'month';
       const P = ukParts();
+      // ?month=YYYY-MM picks a past month (the monthly "Followers' favourites" post looks back at last month)
+      const askMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(request.query.get('month') || '') ? request.query.get('month') : null;
+      if (askMonth && period === 'month') { P.month = askMonth; P.year = askMonth.slice(0, 4); }
       const pk = period === 'all' ? 'rel' : period === 'year' ? 'y-' + P.year : 'm-' + P.month;
       const hit = topCache.get(pk);
       if (hit && Date.now() - hit.at < 60000) return { status: 200, jsonBody: hit.body, headers: { 'Cache-Control': 'public, max-age=60' } };

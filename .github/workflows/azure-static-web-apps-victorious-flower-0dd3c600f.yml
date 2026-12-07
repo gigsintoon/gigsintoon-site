@@ -25,6 +25,13 @@ jobs:
         run: |
           echo "{\"bytes\": $(du -sb web | cut -f1), \"files\": $(find web -type f | wc -l), \"apiBytes\": $(du -sb --exclude=node_modules api | cut -f1), \"commit\": \"${GITHUB_SHA::7}\", \"builtAt\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}" > web/build-info.json
           cat web/build-info.json
+      - name: Stamp script and style versions
+        # Every deploy gives each page's .js/.css links this commit's id (?v=abc1234), so browsers can keep the files
+        # for a year and still pick up changes straight away (Dec 2026)
+        run: |
+          V=${GITHUB_SHA::7}
+          sed -i -E "s/\.(js|css)\?v=[0-9A-Za-z._-]+/.\1?v=$V/g" web/*.html api/src/functions/share.js
+          grep -ohE '\.(js|css)\?v=[0-9A-Za-z]+' web/index.html | sort | uniq -c
       - name: Build And Deploy
         id: builddeploy
         uses: Azure/static-web-apps-deploy@v1
