@@ -101,3 +101,45 @@ app.http('manageCatalogueRows', {
     } catch (err) { return fail(context, err); }
   }
 });
+
+// POST /api/manage/backup-links (owner / Site jobs) -> download links (valid 1 hour) for a full backup (Dec 2026):
+// the newest daily copy of the catalogue (master/<day>/*) plus one file holding every Table Storage table
+// (visits, votes, Guess the Cover, Albums of the year, ❤️ taps, memories…), made now. The weekly laptop backup uses it.
+app.http('manageBackupLinks', {
+  methods: ['POST'],
+  authLevel: 'anonymous',
+  route: 'manage/backup-links',
+  handler: async (request, context) => {
+    if (!isOwner(request)) return json({ error: 'Not allowed.' }, 403);
+    try {
+      const { BlobSASPermissions } = require('@azure/storage-blob');
+      const { TableServiceClient, TableClient } = require('@azure/data-tables');
+      const zlib = require('zlib');
+      const c = catalogue();
+      let newest = null;
+      for await (const b of c.listBlobsFlat({ prefix: 'master/' })) {
+        const m = b.name.match(/^master\/(\d{4}-\d{2}-\d{2})\/manifest\.json$/); if (m && (!newest || m[1] > newest)) newest = m[1];
+      }
+      if (!newest) return json({ ok: false, error: 'No daily copy found' }, 404);
+      // Every table, as one gzipped JSON file
+      const cs = process.env.STORAGE_CONNECTION_STRING, tables = {};
+      for await (const t of TableServiceClient.fromConnectionString(cs).listTables()) {
+        const rows = [];
+        for await (const e of TableClient.fromConnectionString(cs, t.name).listEntities()) { const { etag, ...rest } = e; rows.push(rest); }
+        tables[t.name] = rows;
+      }
+      const day = ukDay(), tname = `exports/tables-${day}.json.gz`;
+      const tbuf = zlib.gzipSync(Buffer.from(JSON.stringify({ made: new Date().toISOString(), tables })));
+      await c.getBlockBlobClient(tname).uploadData(tbuf, { blobHTTPHeaders: { blobContentType: 'application/gzip' } });
+      const expiresOn = new Date(Date.now() + 3600e3), files = [];
+      const link = async (name, as) => files.push({ as, url: await c.getBlobClient(name).generateSasUrl({ permissions: BlobSASPermissions.parse('r'), expiresOn }) });
+      for await (const b of c.listBlobsFlat({ prefix: `master/${newest}/` })) await link(b.name, 'catalogue/' + b.name.slice(`master/${newest}/`.length));
+      await link(tname, 'tables.json.gz');
+      // tidy old table exports (keep 3)
+      const old = [];
+      for await (const b of c.listBlobsFlat({ prefix: 'exports/tables-' })) old.push(b.name);
+      for (const n of old.sort().slice(0, -3)) await c.deleteBlob(n).catch(() => {});
+      return json({ ok: true, catalogueDay: newest, tables: Object.fromEntries(Object.entries(tables).map(([k, v]) => [k, v.length])), files });
+    } catch (err) { return fail(context, err); }
+  }
+});

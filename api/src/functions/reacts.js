@@ -6,7 +6,7 @@
 //   GET  /api/reacts/top?period=month|year|all       -> { period, label, list:[release…, Hearts] }
 const crypto = require('crypto');
 const { app } = require('../shared-releases');
-const { get, put, incr, del, insertIfNew, rows } = require('../store');
+const { get, put, incr, del, insertIfNew, rows, allRows } = require('../store');
 
 const T_COUNT = 'reacts', T_WHO = 'reactwho', T_IP = 'reactip';
 const DAY_LIMIT = 150;   // taps per connection per day
@@ -55,6 +55,8 @@ app.http('reacts', {
       if (!(await exists(kind, id))) return reply({ ok: false, error: 'Not found' }, 404);
       const P = ukParts();
       const lim = await incr(T_IP, P.day, ipHash(request), { n: 1 });
+      // The scrambled addresses only count today's taps: earlier days' rows are cleared out now and then (privacy page)
+      if (Math.random() < 0.05) allRows(T_IP).then(all => Promise.all(all.filter(r => r.pk < P.day).map(r => del(T_IP, r.pk, r.rk)))).catch(() => {});
       if (lim.n > DAY_LIMIT) return reply({ ok: false, error: 'That\'s plenty for today – thank you!' }, 429);
       const whoPk = `${kind}-${id}`;
       let changed = 0, bucket = { m: P.month, y: P.year };

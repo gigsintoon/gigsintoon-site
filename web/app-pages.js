@@ -17,7 +17,34 @@ function routeNow() { routing = true; try { route(); } finally { routing = false
 // day, band, gig and year pages separately (before 25 Nov 2026 every page said it was a copy of the home page).
 // Someone landing on the bare home page keeps the home page's own title and canonical.
 let homeLanding = location.pathname === '/' && !location.search;
+// Search-engine labels (schema.org, Dec 2026): tells Google "this is an album by X released on Y" / "this is a gig at Z".
+// It's data, not a script, so the site's no-inline-script rule doesn't apply.
+function setLd(obj) {
+  let el = document.getElementById('ld');
+  if (!obj) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('script'); el.type = 'application/ld+json'; el.id = 'ld'; document.head.appendChild(el); }
+  el.textContent = JSON.stringify(obj);
+}
+const SITE = 'https://www.gigsintoon.co.uk';
+function relLd(r) {
+  const single = /single/i.test(r.ReleaseType || '');
+  return { '@type': single ? 'MusicRecording' : 'MusicAlbum', name: r.Title, byArtist: { '@type': 'MusicGroup', name: r.Artist },
+           datePublished: String(r.ReleaseDate || '').slice(0, 10) || undefined, image: r.CoverUrl || undefined,
+           ...(single ? {} : { albumReleaseType: /\bEP\b/i.test(r.ReleaseType || '') ? 'https://schema.org/EPRelease' : 'https://schema.org/AlbumRelease' }) };
+}
+function listLd(name, items) {
+  return { '@context': 'https://schema.org', '@type': 'ItemList', name, numberOfItems: items.length,
+           itemListElement: items.slice(0, 50).map((r, i) => ({ '@type': 'ListItem', position: i + 1, item: relLd(r) })) };
+}
+function gigLd(g, when) {
+  setLd({ '@context': 'https://schema.org', '@type': 'MusicEvent', name: `${g.Bands.map(b => b.Name).join(', ')}${g.Venue ? ' at ' + g.Venue : ''}`,
+          startDate: String(g.GigDate).slice(0, 10), eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+          location: { '@type': 'Place', name: g.Venue || 'Newcastle', address: { '@type': 'PostalAddress', addressLocality: g.City || 'Newcastle upon Tyne', addressCountry: 'GB' } },
+          performer: g.Bands.map(b => ({ '@type': 'MusicGroup', name: b.Name })), image: (g.Images || []).map(i => i.Url).slice(0, 4),
+          description: `Gig memory from ${when}${g.TourName ? ' – ' + g.TourName : ''}`, url: `${SITE}/gig/${g.GigId}` });
+}
 function setMeta(title, desc) {
+  setLd(null);
   const home = homeLanding; homeLanding = false;
   document.title = title && !home ? `${title} – Gigs in toon` : 'Gigs in toon – On This Day';
   const d = document.querySelector('meta[name="description"]');
@@ -32,6 +59,58 @@ function setMeta(title, desc) {
 window.addEventListener('popstate', routeNow);
 // In-page "Back": a step back within the site if there is one, otherwise today's page
 function goBack() { if (history.state && history.state.n > 0) history.back(); else { routing = false; showDay(ukToday()); } }
+
+// "Share your memory" (Dec 2026): followers send a line and/or a photo; Michael approves it before it shows here
+async function loadMemories(id) {
+  const list = $('memList'); if (!list) return;
+  try {
+    const d = await api('memories?gig=' + id);
+    list.className = '';
+    list.innerHTML = d.list.length ? d.list.map(m => `<figure class="memory">${m.photo ? `<button class="pic mempic" data-full="${esc(m.photo)}" aria-label="View larger"><img src="${esc(thumb(m.photo, 640))}" alt="Photo from ${esc(m.name)}" loading="lazy"></button>` : ''}
+      ${m.text ? `<blockquote>${esc(m.text).replace(/\n/g, '<br>')}</blockquote>` : ''}<figcaption>– ${esc(m.name)}</figcaption></figure>`).join('')
+      : '<p class="muted">Were you there? Be the first to share a memory or a photo from the night.</p>';
+  } catch { list.innerHTML = ''; }
+  $('memOpen').onclick = () => {
+    const f = $('memForm'); f.hidden = false; $('memOpen').hidden = true;
+    f.innerHTML = `<form id="memF" class="memform">
+      <label>Your name (optional)<input name="name" maxlength="40" autocomplete="nickname"></label>
+      <label>Your memory<textarea name="text" rows="4" maxlength="1000" placeholder="What do you remember about the night?"></textarea></label>
+      <label>A photo (optional)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+      <p class="muted small">I'll check it before it appears here. Anything you send will be public, so don't include anything private.</p>
+      <p><button class="btn" type="submit">Send</button> <button class="btn ghost" type="button" id="memCancel">Cancel</button> <span id="memMsg" class="muted"></span></p></form>`;
+    $('memCancel').onclick = () => { f.hidden = true; $('memOpen').hidden = false; };
+    $('memF').onsubmit = async e => {
+      e.preventDefault();
+      const fd = new FormData(e.target), msg = $('memMsg');
+      const text = String(fd.get('text') || '').trim(), file = fd.get('photo');
+      if (!text && !(file && file.size)) { msg.textContent = 'Write something or add a photo first.'; return; }
+      msg.textContent = 'Sending…'; e.target.querySelector('[type=submit]').disabled = true;
+      try {
+        const photo = file && file.size ? await shrinkPhoto(file) : null;
+        const r = await fetch('/api/memories', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ gig: id, name: fd.get('name'), text, photo, website: fd.get('website') }) }).then(x => x.json());
+        if (!r.ok) throw new Error(r.error || 'That didn\'t send – please try again.');
+        f.innerHTML = '<p class="memthanks">Thanks! I\'ll have a look and it\'ll appear here soon. 🎸</p>';
+      } catch (err) { msg.textContent = err.message; e.target.querySelector('[type=submit]').disabled = false; }
+    };
+  };
+}
+// Shrink a photo in the browser before sending (max 1600px, JPEG)
+function shrinkPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That photo couldn\'t be read – please try a JPEG or PNG.')); };
+    img.src = url;
+  });
+}
+document.addEventListener('click', e => { const b = e.target.closest('.mempic'); if (b) window.open(b.dataset.full, '_blank', 'noopener'); });
 
 async function showGig(id) {
   showOnly('gigView');
@@ -64,8 +143,12 @@ async function showGig(id) {
         <p><button class="btn" id="wuSave">Save</button> <button class="btn ghost" id="wuCancel">Cancel</button> <span id="wuMsg" class="muted"></span></p></div>` : ''}
       ${(g.Videos || []).length ? `<h2>Video${g.Videos.length > 1 ? 's' : ''} from the night</h2><div class="gigvids">${g.Videos.map(v => `<figure><div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.id)}" title="${esc(v.title || 'Video')}" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>${v.title ? `<figcaption>${esc(v.title)}</figcaption>` : ''}</figure>`).join('')}</div>` : ''}
       ${sets ? `<h2>Setlist</h2><div class="sets">${sets}</div>` : ''}
-      ${g.SetlistUrl && sets ? `<p class="meta">Setlist from <a href="${esc(g.SetlistUrl)}" target="_blank" rel="noopener">setlist.fm</a></p>` : ''}`;
+      ${g.SetlistUrl && sets ? `<p class="meta">Setlist from <a href="${esc(g.SetlistUrl)}" target="_blank" rel="noopener">setlist.fm</a></p>` : ''}
+      <section class="memories" id="memBox"><h2>Memories from the night</h2><div id="memList" class="muted">Loading…</div>
+        <p><button type="button" class="btn" id="memOpen">Share your memory</button></p><div id="memForm" hidden></div></section>`;
     $('addPics')?.addEventListener('change', e => addGigPhotos(g, [...e.target.files]));
+    loadMemories(g.GigId);
+    gigLd(g, when);
     // Owner: edit the write-up in place (saved straight away; the gig's day is rebuilt so visitors see it)
     $('editWu')?.addEventListener('click', () => { $('wuText').value = g.WriteUp || ''; $('wuBox').hidden = false; $('editWu').hidden = true; $('wuText').focus(); });
     $('wuCancel')?.addEventListener('click', () => { $('wuBox').hidden = true; $('editWu').hidden = false; });
@@ -170,6 +253,7 @@ async function showDay(date) {
       : '';
     $('gigs').innerHTML = (data.remembering || []).map(rememberCard).join('') + data.gigs.map(gigCard).join('') + (data.gigTeasers || []).map(gigTeaserCard).join('');
     const teasers = data.teasers || [];
+    if (n) setLd(listLd(`Releases on ${label}`, data.releases));
     $('releases').innerHTML = (n ? data.releases.map(r => releaseCard(r, { viewYear, isToday })).join('') : '')
       + teasers.map(teaserCard).join('')
       || ($('gigs').innerHTML ? '<p class="empty">Nothing recorded for this day yet.</p>' : emptyDayCard(m, d));
@@ -204,6 +288,8 @@ async function showBand(id) {
       band.BlueskyHandle && `Bluesky ${band.BlueskyHandle}`, `${releases.length} release${releases.length === 1 ? '' : 's'}`]
       .filter(Boolean).join(' · ');
     $('bandGigs').innerHTML = bandGigs.length ? `<h2>Seen live</h2>${bandGigs.map(gigCardDated).join('')}` : '';
+    setLd({ '@context': 'https://schema.org', '@type': 'MusicGroup', name: band.Name, url: `${SITE}/band/${id}`,
+            album: releases.filter(r => !/single/i.test(r.ReleaseType || '')).slice(0, 50).map(relLd) });
     $('bandReleases').innerHTML = releases.length
       ? releases.map(r => releaseCard(r, { showDate: true })).join('')
       : '<p class="empty">Nothing to show for this band yet.</p>';

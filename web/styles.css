@@ -336,3 +336,16 @@ ol.loved .ltext .artist{font-weight:700}
 .reacttoast .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .reacttoast .row a,.reacttoast .row button{min-height:40px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;border:1px solid #3a3e45;background:transparent;color:var(--text);font:inherit;font-size:14px;text-decoration:none;cursor:pointer}
 .reacttoast .row .x{margin-left:auto;font-size:20px;padding:0 12px}
+
+/* Gig memories (Dec 2026) */
+.memories{margin-top:28px}
+.memories figure.memory{margin:0 0 14px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.memories figure.memory blockquote{margin:0;font-size:16px;line-height:1.5}
+.memories figure.memory figcaption{margin-top:6px;color:var(--muted);font-size:14px}
+.memories .mempic{display:block;padding:0;border:0;background:none;cursor:zoom-in;margin-bottom:8px}
+.memories .mempic img{max-width:100%;max-height:420px;border-radius:8px;display:block}
+.memform{display:flex;flex-direction:column;gap:12px;max-width:560px}
+.memform label{display:flex;flex-direction:column;gap:6px;font-weight:600}
+.memform input,.memform textarea{font:inherit;padding:10px;border-radius:8px;background:var(--panel);color:var(--text);border:1px solid var(--line)}
+.memform .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.memthanks{font-weight:700}
