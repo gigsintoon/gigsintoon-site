@@ -252,6 +252,16 @@ app.http('share', {
     let path = '';
     try { path = new URL(request.headers.get('x-ms-original-url') || '', BASE).pathname; } catch { }
     if (!/^\/(gig|day|band)\//.test(path)) path = '/' + String(request.query.get('p') || '').replace(/^\/+/, '');
+    // Albums of the year (Dec 2026): /aoty -> the nominations page, with its own preview card
+    if (/^\/aoty\/?$/.test(path)) {
+      const a = await api('/api/aoty') || {};
+      const y = a.year || 2026;
+      const c = a.resultsOut
+        ? { target: '/?page=aoty', title: `Albums of ${y} – the results – Gigs in toon`, description: `The followers' top albums of ${y}, alongside my own albums of the year.` }
+        : { target: '/?page=aoty', title: `What were your albums of ${y}? – Gigs in toon`, description: `Nominate up to ${a.max || 5} albums of ${y} – pick from my collection or type in your own. Nominations close 28 December; the results are revealed on New Year's Eve.` };
+      c.image = `${BASE}/api/card/aoty/open.jpg`; c.card = true; c.imageAlt = `Gigs in toon: What were your albums of ${y}? Nominate up to 5`;
+      return { status: 200, body: page(c, BASE + '/aoty'), headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600' } };
+    }
     const m = /^\/(gig|day|band)\/([\w-]{1,10})\/?$/.exec(path);
     const c = m ? await cardFor(m[1], m[2]) : { target: '/' };
     if (m && c.title) { c.image = `${BASE}/api/card/${m[1]}/${m[2]}.jpg`; c.card = true; }   // branded preview picture

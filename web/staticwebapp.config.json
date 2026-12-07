@@ -17,6 +17,10 @@
       "rewrite": "/api/share"
     },
     {
+      "route": "/aoty",
+      "rewrite": "/api/share"
+    },
+    {
       "route": "/.auth/*",
       "allowedRoles": [
         "anonymous",
