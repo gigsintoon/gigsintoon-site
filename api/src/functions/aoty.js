@@ -178,9 +178,15 @@ app.http('aoty', {
       // owner: how many albums have been nominated in all (each person can nominate up to 5)
       let picks = null;
       if (owner && rows) picks = rows.filter(r => r.rk.startsWith('nom-')).reduce((n, r) => { try { return n + JSON.parse(r.Picks || '[]').length; } catch { return n; } }, 0);
+      // owner: when each person first nominated and how many albums they picked, so the visitors page can show a day / period (Dec 2026)
+      let byDay = null;
+      if (owner && rows) {
+        const ukd = iso => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+        byDay = rows.filter(r => r.rk.startsWith('nom-')).map(r => { let n = 0; try { n = JSON.parse(r.Picks || '[]').length; } catch { /* none */ } return { day: ukd(r.First || r.At), n }; });
+      }
       return json({
         year: YEAR, max: MAX, open, closesAt: closesAt.toISOString(), resultsAt: resultsAt.toISOString(), resultsOut, serverNow: now.toISOString(),
-        albums, token, mine, message, voters, picks, results, michael, owner
+        albums, token, mine, message, voters, picks, byDay, results, michael, owner
       });
     } catch (err) {
       context.error(err);
