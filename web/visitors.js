@@ -48,15 +48,22 @@ async function loadVoteStats() {
   } catch { box.innerHTML = ''; }
 }
 // Albums of the year: nominations so far, with a link to the results (owner only) – added 7 Dec 2026
-async function loadAotyStats() {
+async function loadAotyStats(days = 30) {
   const box = $('aotyStats');
   if (!box) return;
   try {
     const d = await fetch('/api/aoty', { cache: 'no-store' }).then(r => r.ok ? r.json() : null);
     if (!d || !d.year || d.voters == null) { box.innerHTML = ''; return; }
     const closes = new Date(Date.parse(d.closesAt) - 60000).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' });
+    // The days covered by the filter at the top (Today / Yesterday / 7 / 30 days…), as UK dates (Dec 2026)
+    const ukd = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+    const inPeriod = new Set(days === 'yesterday' ? [ukd(Date.now() - 864e5)] : Array.from({ length: +days || 30 }, (_, i) => ukd(Date.now() - i * 864e5)));
+    const when = days === 'yesterday' ? 'yesterday' : +days === 1 ? 'today' : `in the last ${days} days`;
+    const rows = (d.byDay || []).filter(r => inPeriod.has(r.day));
+    const people = rows.length, albums = rows.reduce((a, r) => a + r.n, 0), allPicks = d.picks || 0;
     box.innerHTML = `<h3>Albums of ${d.year} <span class="muted small">(${d.open ? 'nominations close ' + closes + ' at midnight' : 'nominations closed'})</span></h3>
-      <p><b>${d.voters}</b> ${d.voters === 1 ? 'person has' : 'people have'} nominated · <b>${d.picks || 0}</b> album${d.picks === 1 ? '' : 's'} nominated in all</p>
+      <p><b>${people}</b> ${people === 1 ? 'person has' : 'people have'} nominated ${when} <span class="muted">(${d.voters} in total)</span> ·
+         <b>${albums}</b> album${albums === 1 ? '' : 's'} nominated ${when} <span class="muted">(${allPicks} in total)</span></p>
       <p><a href="/?page=aoty&results=1">See the results so far ›</a> <span class="muted small">(only you can see them until 31 Dec)</span></p>`;
   } catch { box.innerHTML = ''; }
 }
@@ -127,7 +134,7 @@ async function loadVisits(days = 30, attempt = 1) {
          ${errorsBlock(v.errors || [], today ? when : 'in this period')}`
       : `<p>No visits counted ${today ? when : 'in this period'}${isY ? '' : ' yet'}.</p>`;
     loadVoteStats();
-    loadAotyStats();
+    loadAotyStats(days);
   } catch {
     // Signed out? The site then sends the request off to the Microsoft sign-in page, which shows up here as a failed request.
     const me = await fetch('/api/me', { cache: 'no-store' }).then(x => x.json()).catch(() => null);
