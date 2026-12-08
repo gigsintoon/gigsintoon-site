@@ -64,6 +64,8 @@ async function loadAotyStats(days = 30) {
     box.innerHTML = `<h3>Albums of ${d.year} <span class="muted small">(${d.open ? 'nominations close ' + closes + ' at midnight' : 'nominations closed'})</span></h3>
       <p><b>${people}</b> ${people === 1 ? 'person has' : 'people have'} nominated ${when} <span class="muted">(${d.voters} in total)</span> ·
          <b>${albums}</b> album${albums === 1 ? '' : 's'} nominated ${when} <span class="muted">(${allPicks} in total)</span></p>
+      ${albums ? `<p class="muted small">Nominated ${when}:</p><ol>${Object.entries(rows.flatMap(r => r.albums || []).reduce((m, a) => (m[a] = (m[a] || 0) + 1, m), {}))
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([a, c]) => `<li>${esc(a)}${c > 1 ? ` <span class="muted">× ${c}</span>` : ''}</li>`).join('')}</ol>` : ''}
       <p><a href="/?page=aoty&results=1">See the results so far ›</a> <span class="muted small">(only you can see them until 31 Dec)</span></p>`;
   } catch { box.innerHTML = ''; }
 }

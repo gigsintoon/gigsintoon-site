@@ -182,7 +182,10 @@ app.http('aoty', {
       let byDay = null;
       if (owner && rows) {
         const ukd = iso => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
-        byDay = rows.filter(r => r.rk.startsWith('nom-')).map(r => { let n = 0; try { n = JSON.parse(r.Picks || '[]').length; } catch { /* none */ } return { day: ukd(r.First || r.At), n }; });
+        byDay = rows.filter(r => r.rk.startsWith('nom-')).map(r => {
+          let p = []; try { p = JSON.parse(r.Picks || '[]'); } catch { /* none */ }
+          return { day: ukd(r.First || r.At), n: p.length, albums: p.map(x => `${x.title} – ${x.artist}`) };
+        });
       }
       return json({
         year: YEAR, max: MAX, open, closesAt: closesAt.toISOString(), resultsAt: resultsAt.toISOString(), resultsOut, serverNow: now.toISOString(),
