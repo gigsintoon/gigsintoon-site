@@ -161,7 +161,7 @@ async function cardImage(kind, key) {
     img = a.cover || null;
     pill = 'GUESS THE COVER'; head = "Today's answer";
     sub = `${a.title} – ${a.artist}${a.year ? ` (${a.year})` : ''}`;
-    meta = n ? `${n} ${n === 1 ? 'person' : 'people'} got it · new cover at midnight` : 'Nobody got it today!';
+    meta = n ? `${n} ${n === 1 ? 'person' : 'people'} got it today` : 'Nobody got it today!';
   } else if (kind === 'aoty' && key === 'open') {
     // Albums of the year nominations (Dec 2026): four of this year's album covers from the site
     const a = await api('/api/aoty');
