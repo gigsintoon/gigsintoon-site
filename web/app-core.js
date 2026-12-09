@@ -95,6 +95,10 @@ function yearLed(text) {
 }
 function renderWriteUp(text) {
   text = yearLed(text);
+  // Bluesky-style handles (@band.bsky.social): drop them when they follow the band's X handle
+  // ("@Lightning_Seeds @lightningseeds.bsky.social"), otherwise keep just the name part
+  text = text.replace(/([@#][A-Za-z0-9_.]*[A-Za-z0-9_])\s+@[A-Za-z0-9_\-]+(?:\.[A-Za-z0-9\-]+)+/g, '$1')
+             .replace(/@([A-Za-z0-9_]+)[A-Za-z0-9_\-]*(?:\.[A-Za-z0-9\-]+)+/g, '@$1');
   // find the tags in the raw text first, then escape the pieces (escaping first turns ' into &#39; and the # gets eaten)
   const re = /([@#])([A-Za-z0-9_.]*[A-Za-z0-9_])/g;
   let out = '', last = 0, m;
