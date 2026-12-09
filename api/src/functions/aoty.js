@@ -47,11 +47,13 @@ const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, '').
 
 // This year's albums on the site: every album already released this year, posted or not (Michael, 9 Dec 2026),
 // except Do-not-post ones
+// Albums Michael asked to leave out of the list (9 Dec 2026): Alanis Morissette – Good Weather For Immaculate Conception, Weezer – 1192
+const LEAVE_OUT = new Set([7521, 7508]);
 function siteAlbums(s) {
   const Td = fc.today();
   const out = [];
   for (const r of s.Releases) {
-    if (r.ReleaseType !== 'Album' || r.ReleaseYear !== YEAR || r.Status === 'DoNotPost') continue;
+    if (r.ReleaseType !== 'Album' || r.ReleaseYear !== YEAR || r.Status === 'DoNotPost' || LEAVE_OUT.has(r.ReleaseId)) continue;
     if (!fc.visible(r, Td) && String(r.ReleaseDate || '').slice(0, 10) > Td.s) continue;   // not out yet
     const b = s.bands.get(r.BandId) || {};
     if (b.NeverPost || NEVER.test(String(b.Name || '').trim())) continue;
