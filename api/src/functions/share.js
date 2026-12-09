@@ -152,6 +152,16 @@ async function cardImage(kind, key) {
       meta = `${word} from ${v.year}` + (res.pct != null && win.length === 1 ? ` · ${res.pct}% of ${v.total} vote${v.total === 1 ? '' : 's'}` : '');
       if (win.length > 1) return tieCard(win.slice(0, 4), v, word);   // tied winners side by side (Dec 2026)
     }
+  } else if (kind === 'guess' && /^\d{4}-\d{2}-\d{2}$/.test(key)) {
+    // Guess the Cover answer (Dec 2026): the day's answer cover, title and how many got it – for the 11pm winners post
+    const g = await api(`/api/guess?results=${key}`);
+    const a = g && g.answer;
+    if (!a || !a.title) return null;
+    const n = (g.winners || []).length;
+    img = a.cover || null;
+    pill = 'GUESS THE COVER'; head = "Today's answer";
+    sub = `${a.title} – ${a.artist}${a.year ? ` (${a.year})` : ''}`;
+    meta = n ? `${n} ${n === 1 ? 'person' : 'people'} got it · new cover at midnight` : 'Nobody got it today!';
   } else if (kind === 'aoty' && key === 'open') {
     // Albums of the year nominations (Dec 2026): four of this year's album covers from the site
     const a = await api('/api/aoty');
