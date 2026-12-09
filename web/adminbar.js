@@ -8,8 +8,34 @@
   window.adminBarHtml = function (extra = '') {
     return `<div class="wrap"><span class="abt">Admin</span><nav class="anav">${LINKS.map(([t, h]) =>
       `<a href="${h}"${here === h ? ' class="on" aria-current="page"' : ''}>${t}</a>`).join('')}</nav>${extra}
+      <form class="afind" role="search" autocomplete="off"><input type="search" placeholder="Find a band, release or gig…" aria-label="Find a band, release or gig"><div class="afres" hidden></div></form>
       <a class="signout" href="/logout">Sign out</a></div>`;
   };
+  // Admin search: bands, releases and gigs (posted or not). Opens them on the main site.
+  const escA = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const md = d => d ? d.slice(5) : '';
+  const nice = d => { if (!d) return ''; const [y, m, dd] = d.split('-').map(Number); return `${dd} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1]} ${y}`; };
+  let ft;
+  document.addEventListener('input', e => {
+    const inp = e.target.closest('.afind input'); if (!inp) return;
+    const box = inp.parentElement.querySelector('.afres'), q = inp.value.trim();
+    clearTimeout(ft);
+    if (q.length < 2) { box.hidden = true; return; }
+    ft = setTimeout(async () => {
+      try {
+        const r = await (await fetch('/api/manage/find?q=' + encodeURIComponent(q), { cache: 'no-store' })).json();
+        const sec = (t, items) => items.length ? `<div class="afh">${t}</div>${items.join('')}` : '';
+        const html = sec('Bands', (r.bands || []).map(b => `<a href="/?band=${b.BandId}"><span>${escA(b.Name)}</span><span class="m">${b.ReleaseCount}</span></a>`))
+          + sec('Releases', (r.releases || []).map(x => `<a href="/?date=${md(x.Date)}&rel=${x.ReleaseId}"><span>${escA(x.Title)} <span class="m">– ${escA(x.Artist)}</span></span><span class="m">${escA(x.Type || '')} · ${nice(x.Date)}${x.Status ? ' · ' + escA(x.Status) : ''}</span></a>`))
+          + sec('Gigs', (r.gigs || []).map(g => `<a href="/?gig=${g.GigId}"><span>${escA(g.Bands || '')} <span class="m">– ${escA(g.Venue || '')}</span></span><span class="m">${nice(g.Date)}</span></a>`));
+        box.innerHTML = html || '<p class="m" style="padding:8px 12px;margin:0">Nothing found</p>';
+        box.hidden = false;
+      } catch { /* ignore while typing */ }
+    }, 250);
+  });
+  document.addEventListener('submit', e => { const f = e.target.closest('.afind'); if (!f) return; e.preventDefault(); const a = f.querySelector('.afres a'); if (a) location.href = a.href; });
+  document.addEventListener('click', e => { if (!e.target.closest('.afind')) document.querySelectorAll('.afres').forEach(b => b.hidden = true); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.afres').forEach(b => b.hidden = true); });
   // Unread messages: "Messages (2)" in red
   window.updateUnread = async function () {
     try {
