@@ -349,3 +349,13 @@ ol.loved .ltext .artist{font-weight:700}
 .memform input,.memform textarea{font:inherit;padding:10px;border-radius:8px;background:var(--panel);color:var(--text);border:1px solid var(--line)}
 .memform .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .memthanks{font-weight:700}
+
+/* Release edit panel (owner) */
+.reledit{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 16px;overflow-y:auto}
+.releditbox{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:12px;width:min(760px,100%);padding:20px 22px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.releditbox h3{margin:0 0 12px}
+.releditbox .relform label{display:block;margin:0 0 12px}
+.releditbox .relform input:not([type=file]),.releditbox .relform select,.releditbox .relform textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;font-size:16px}
+.releditbox .relform textarea{min-height:220px;resize:vertical;line-height:1.45}
+@media (min-width:640px){.releditbox .relform{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}.releditbox .relform>*{grid-column:1/-1}.releditbox .relform label:nth-of-type(2),.releditbox .relform label:nth-of-type(3),.releditbox .relform label:nth-of-type(4),.releditbox .relform label:nth-of-type(5){grid-column:auto}}
+body.noscroll{overflow:hidden}

@@ -438,22 +438,31 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-redit]'); if (!b) return;
   e.stopPropagation(); e.preventDefault();
   const r = relById[b.dataset.redit]; if (!r) return;
-  const box = b.closest('.body'), keep = box.innerHTML;
+  // Opens as a large panel over the page (the card itself is too narrow to edit in)
+  document.querySelector('.reledit')?.remove();
+  const ov = document.createElement('div'); ov.className = 'reledit'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+  const box = document.createElement('div'); box.className = 'releditbox'; ov.append(box); document.body.append(ov);
+  document.body.classList.add('noscroll');
+  const shut = () => { ov.remove(); document.body.classList.remove('noscroll'); document.removeEventListener('keydown', esck); };
+  const esck = ev => { if (ev.key === 'Escape') shut(); };
+  document.addEventListener('keydown', esck);
+  ov.addEventListener('click', ev => { if (ev.target === ov) shut(); });
   const d = String(r.ReleaseDate || '').slice(0, 10) || `${r.ReleaseYear}-${String(r.ReleaseMonth).padStart(2, '0')}-${String(r.ReleaseDay).padStart(2, '0')}`;
   box.innerHTML = `<form class="form relform">
-    <div class="muted">${esc(r.Artist)}</div>
+    <h3>Edit release <span class="muted">– ${esc(r.Artist)}</span></h3>
     <label>Title <input name="title" value="${esc(r.Title)}" required></label>
     <label>Release date <input name="date" type="date" value="${esc(d)}" required></label>
     <label>Type <select name="type">${REL_TYPES.map(t => `<option${t === r.ReleaseType ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
     <label>UK chart position <input name="chart" type="number" min="1" max="200" value="${esc(r.ChartPosition || '')}" placeholder="blank = didn't chart"></label>
     <label>Label <input name="label" value="${esc(r.Label || '')}"></label>
-    <label>Write-up <textarea name="writeUp" rows="6">${esc(r.WriteUp || '')}</textarea></label>
+    <label>Write-up <textarea name="writeUp" rows="12">${esc(r.WriteUp || '')}</textarea></label>
     <label>New cover (optional) <input name="cover" type="file" accept="image/*"></label>
     <p><button class="btn" type="submit">Save</button> <button class="btn ghost" type="button" data-rcancel>Cancel</button> <span class="muted rmsg"></span></p>
     <p class="muted small">Your laptop .txt file, the spreadsheet and any scheduled posts are updated at 10pm.</p>
   </form>`;
   const form = box.querySelector('form'), msg = box.querySelector('.rmsg');
-  box.querySelector('[data-rcancel]').onclick = ev => { ev.stopPropagation(); box.innerHTML = keep; };
+  box.querySelector('[data-rcancel]').onclick = ev => { ev.stopPropagation(); shut(); };
+  form.title.focus();
   form.addEventListener('click', ev => ev.stopPropagation());
   form.onsubmit = async ev => {
     ev.preventDefault();
@@ -466,7 +475,7 @@ document.addEventListener('click', e => {
     if (v.label.trim() !== (r.Label || '')) fix.label = v.label.trim();
     if (v.writeUp.trim() !== (r.WriteUp || '').trim()) fix.writeUp = v.writeUp.trim();
     const file = form.cover.files[0];
-    if (Object.keys(fix).length === 1 && !file) { box.innerHTML = keep; return; }
+    if (Object.keys(fix).length === 1 && !file) { shut(); return; }
     try {
       if (Object.keys(fix).length > 1) {
         msg.textContent = 'Saving…';
