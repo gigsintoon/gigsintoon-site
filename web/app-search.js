@@ -51,7 +51,7 @@ document.addEventListener('click', e => {
   const yb = e.target.closest('[data-year]');
   if (yb) { showYear(yb.dataset.year); return; }
   const b = e.target.closest('[data-band]');
-  if (b) { $('searchResults').hidden = true; $('searchBox').value = ''; showBand(b.dataset.band); return; }
+  if (b) { if (b.tagName === 'A') e.preventDefault(); $('searchResults').hidden = true; $('searchBox').value = ''; showBand(b.dataset.band); return; }
   if (!e.target.closest('.search')) $('searchResults').hidden = true;
 });
 
