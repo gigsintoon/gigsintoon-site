@@ -7,7 +7,7 @@
 // and shown as plain words.
 
 // Tags that would otherwise be matched to the wrong band (labels / band members)
-const IGNORE = new Set(['dangerbird', 'rigiddigits', 'alexloweh1']);
+const IGNORE = new Set(['dangerbird', 'alexloweh1']);   // @RigidDigits is Stiff Little Fingers' own X account, so it links to them
 const TOKEN = /([@#])([A-Za-z0-9_.]*[A-Za-z0-9_])/g;
 
 function norm(s) {
