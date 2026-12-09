@@ -15,24 +15,41 @@
   const escA = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const md = d => d ? d.slice(5) : '';
   const nice = d => { if (!d) return ''; const [y, m, dd] = d.split('-').map(Number); return `${dd} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1]} ${y}`; };
+  // Search filters (Dec 2026): remembered in this browser.
+  const FILTERS = [['unposted', 'Not posted only'], ['Album', 'Albums'], ['Single', 'Singles'], ['EP', 'EPs'], ['Other', 'Other releases'], ['bands', 'Bands'], ['gigs', 'Gigs']];
+  let fset; try { fset = JSON.parse(localStorage.getItem('afindFilters') || '{}'); } catch { fset = {}; }
+  const saveF = () => { try { localStorage.setItem('afindFilters', JSON.stringify(fset)); } catch {} };
+  const chips = () => `<div class="afflt" role="group" aria-label="Search filters">${FILTERS.map(([k, t]) => {
+    const on = k === 'unposted' ? !!fset.unposted : !fset['ex_' + k];
+    return `<button type="button" class="afc${on ? ' on' : ''}" data-f="${k}" aria-pressed="${on}">${k === 'unposted' ? '' : (on ? '✓ ' : '✕ ')}${t}</button>`; }).join('')}</div>`;
+  const qs = () => { const ex = FILTERS.map(f => f[0]).filter(k => k !== 'unposted' && fset['ex_' + k]);
+    return (ex.length ? '&ex=' + ex.join(',') : '') + (fset.unposted ? '&unposted=1' : ''); };
   let ft;
-  document.addEventListener('input', e => {
-    const inp = e.target.closest('.afind input'); if (!inp) return;
+  async function runFind(inp) {
     const box = inp.parentElement.querySelector('.afres'), q = inp.value.trim();
     clearTimeout(ft);
-    if (q.length < 2) { box.hidden = true; return; }
+    if (q.length < 2) { box.innerHTML = chips() + '<p class="m afhint">Type at least 2 letters…</p>'; box.hidden = false; return; }
     ft = setTimeout(async () => {
       try {
-        const r = await (await fetch('/api/manage/find?q=' + encodeURIComponent(q), { cache: 'no-store' })).json();
+        const r = await (await fetch('/api/manage/find?q=' + encodeURIComponent(q) + qs(), { cache: 'no-store' })).json();
         const sec = (t, items) => items.length ? `<div class="afh">${t}</div>${items.join('')}` : '';
         const html = sec('Bands', (r.bands || []).map(b => `<a href="/?band=${b.BandId}"><span>${escA(b.Name)}</span><span class="m">${b.ReleaseCount}</span></a>`))
           + sec('Releases', (r.releases || []).map(x => `<a href="/?date=${md(x.Date)}&rel=${x.ReleaseId}"><span>${escA(x.Title)} <span class="m">– ${escA(x.Artist)}</span></span><span class="m">${escA(x.Type || '')} · ${nice(x.Date)}${x.Status ? ' · ' + escA(x.Status) : ''}</span></a>`))
           + sec('Gigs', (r.gigs || []).map(g => `<a href="/?gig=${g.GigId}"><span>${escA(g.Bands || '')} <span class="m">– ${escA(g.Venue || '')}</span></span><span class="m">${nice(g.Date)}</span></a>`));
-        box.innerHTML = html || '<p class="m" style="padding:8px 12px;margin:0">Nothing found</p>';
+        box.innerHTML = chips() + (html || '<p class="m afhint">Nothing found</p>');
         box.hidden = false;
       } catch { /* ignore while typing */ }
     }, 250);
-  });
+  }
+  document.addEventListener('input', e => { const inp = e.target.closest('.afind input'); if (inp) runFind(inp); });
+  document.addEventListener('focusin', e => { const inp = e.target.closest('.afind input'); if (inp) runFind(inp); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.afind .afc'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const k = b.dataset.f;
+    if (k === 'unposted') fset.unposted = !fset.unposted; else fset['ex_' + k] = !fset['ex_' + k];
+    saveF(); runFind(b.closest('.afind').querySelector('input'));
+  }, true);
   document.addEventListener('submit', e => { const f = e.target.closest('.afind'); if (!f) return; e.preventDefault(); const a = f.querySelector('.afres a'); if (a) location.href = a.href; });
   document.addEventListener('click', e => { if (!e.target.closest('.afind')) document.querySelectorAll('.afres').forEach(b => b.hidden = true); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.afres').forEach(b => b.hidden = true); });
