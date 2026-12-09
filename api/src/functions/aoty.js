@@ -45,12 +45,14 @@ const norm = s => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLo
 const keyOf = (artist, title) => norm(artist) + '|' + norm(title);
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 
-// This year's albums on the site (only ones visitors can already see)
+// This year's albums on the site: every album already released this year, posted or not (Michael, 9 Dec 2026),
+// except Do-not-post ones
 function siteAlbums(s) {
   const Td = fc.today();
   const out = [];
   for (const r of s.Releases) {
-    if (r.ReleaseType !== 'Album' || r.ReleaseYear !== YEAR || !fc.visible(r, Td)) continue;
+    if (r.ReleaseType !== 'Album' || r.ReleaseYear !== YEAR || r.Status === 'DoNotPost') continue;
+    if (!fc.visible(r, Td) && String(r.ReleaseDate || '').slice(0, 10) > Td.s) continue;   // not out yet
     const b = s.bands.get(r.BandId) || {};
     if (b.NeverPost || NEVER.test(String(b.Name || '').trim())) continue;
     if (/anniversary|re-?issue|remaster/i.test(r.Title)) continue;   // reissues of older albums aren't albums of this year
