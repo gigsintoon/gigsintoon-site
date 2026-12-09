@@ -88,7 +88,7 @@ function forgetRunnerKey() { keyHash = null; return store.setCached('runner-keyh
 
 // Admin routes that never change the catalogue (no journal entry)
 const IMMEDIATE = ['manage/backup-links', 'manage/memories', 'manage/thumbs', 'manage/upload', 'manage/upload-link', 'manage/media-copy', 'manage/rebuild', 'manage/report-key',
-  'manage/visits', 'manage/media', 'manage/unread', 'manage/nightly'];
+  'manage/visits', 'manage/media', 'manage/unread', 'manage/nightly', 'manage/find'];
 
 // Admin saves that don't change anything visitors see
 const NO_BUMP = ['manage/backup-links', 'manage/memories', 'manage/thumbs', 'manage/sync', 'manage/deezer-fill', 'manage/messages', 'manage/todos', 'manage/upload-link', 'manage/upload', 'manage/report-key', 'manage/nightly'];

@@ -359,3 +359,16 @@ ol.loved .ltext .artist{font-weight:700}
 .releditbox .relform textarea{min-height:220px;resize:vertical;line-height:1.45}
 @media (min-width:640px){.releditbox .relform{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}.releditbox .relform>*{grid-column:1/-1}.releditbox .relform label:nth-of-type(2),.releditbox .relform label:nth-of-type(3),.releditbox .relform label:nth-of-type(4),.releditbox .relform label:nth-of-type(5){grid-column:auto}}
 body.noscroll{overflow:hidden}
+
+/* Admin search (in the gold bar) */
+.adminbar .afind{position:relative;flex:1;min-width:200px;max-width:340px;margin-left:auto}
+.adminbar .afind input{width:100%;box-sizing:border-box;padding:5px 10px;border-radius:7px;border:1px solid rgba(0,0,0,.45);background:rgba(255,255,255,.55);color:#16130a;font-size:14px}
+.adminbar .afind input::placeholder{color:#3d3420}
+.adminbar .afind + .signout{margin-left:0}
+.afres{position:absolute;right:0;top:34px;width:min(520px,92vw);max-height:70vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:50}
+.afres .afh{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:8px 12px 2px}
+.adminbar .afres a{display:flex;justify-content:space-between;gap:10px;color:var(--text);font-weight:400;padding:7px 12px;border-radius:0}
+.adminbar .afres a:hover{background:rgba(255,255,255,.06)}
+.afres .m{color:var(--muted);font-size:13px;white-space:nowrap}
+@media (max-width:640px){.adminbar .afind{max-width:none;flex-basis:100%;order:5}}
+.card.flash{outline:3px solid var(--accent);outline-offset:2px;transition:outline-color .4s}
