@@ -162,13 +162,16 @@ async function cardImage(kind, key) {
     pill = 'GUESS THE COVER'; head = "Today's answer";
     sub = `${a.title} – ${a.artist}${a.year ? ` (${a.year})` : ''}`;
     meta = n ? `${n} ${n === 1 ? 'person' : 'people'} got it today` : 'Nobody got it today!';
-  } else if (kind === 'aoty' && key === 'open') {
-    // Albums of the year nominations (Dec 2026): four of this year's album covers from the site
+  } else if (kind === 'aoty' && /^open(-\d{1,2})?$/.test(key)) {
+    // Albums of the year nominations (Dec 2026): four of this year's album covers from the site.
+    // open-N (Michael, 9 Dec 2026) gives set N of four, mixed up but fixed, so each post shows different covers;
+    // plain "open" changes each day.
     const a = await api('/api/aoty');
     if (!a || !a.year) return null;
-    const covers = (a.albums || []).filter(x => x.cover);
-    const day = Math.floor(Date.now() / 86400000);   // a different four each day
-    quad = covers.length >= 4 ? [0, 1, 2, 3].map(i => covers[(day * 4 + i) % covers.length].cover) : covers.slice(0, 1).map(x => x.cover);
+    const hash = t => { let h = 2166136261; for (const c of String(t)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+    const covers = (a.albums || []).filter(x => x.cover).sort((x, y) => hash(x.id) - hash(y.id));
+    const set = key.includes('-') ? Number(key.split('-')[1]) : Math.floor(Date.now() / 86400000);
+    quad = covers.length >= 4 ? [0, 1, 2, 3].map(i => covers[(set * 4 + i) % covers.length].cover) : covers.slice(0, 1).map(x => x.cover);
     if (quad.length === 1) { img = quad[0]; quad = null; }
     pill = `ALBUMS OF ${a.year}`; head = `What were your albums of ${a.year}?`;
     sub = `Nominate up to ${a.max || 5} on the site`; meta = 'Closes 28 Dec · results 31 Dec';
