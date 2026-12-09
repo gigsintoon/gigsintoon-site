@@ -60,7 +60,7 @@ function route() {
     // From the admin search: scroll to the release and flash it
     const rel = p.get('rel');
     if (rel) { let n = 0; const t = setInterval(() => { const b = document.querySelector(`[data-redit="${CSS.escape(rel)}"]`); const c = b && b.closest('.card');
-      if (c) { clearInterval(t); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 2500); } else if (++n > 40) clearInterval(t); }, 150); }
+      if (c) { clearInterval(t); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 2500); } else if (++n > 80) clearInterval(t); }, 250); }
   } else showDay(ukToday());
 }
 
