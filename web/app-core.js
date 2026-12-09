@@ -106,7 +106,7 @@ function renderWriteUp(text) {
     else if (b) {
       // "@kingblues @kingbluesband" -> show the band once
       const prevSame = seen.has(b.id) && /^\s*$/.test(text.slice(last, m.index)) && last > 0;
-      if (!prevSame) out += `<button class="bandlink" data-band="${b.id}">${esc(b.name)}</button>`;
+      if (!prevSame) out += `<a class="bandlink" href="/band/${b.id}" data-band="${b.id}">${esc(b.name)}</a>`;
       seen.add(b.id);
     } else out += esc(words(m[2]));
     last = m.index + m[0].length;
@@ -312,7 +312,7 @@ function gigCardDated(g) { return gigCard({ ...g, WriteUp: null }).replace(/Gig 
 
 function rememberCard(x) {
   const yrs = x.year ? new Date().getUTCFullYear() - x.year : null;
-  const links = (x.bands || []).map(b => `<button class="bandlink" data-band="${b.id}">${esc(b.name)}</button>`);
+  const links = (x.bands || []).map(b => `<a class="bandlink" href="/band/${b.id}" data-band="${b.id}">${esc(b.name)}</a>`);
   return `<article class="remember${x.image ? ' withpic' : ''}">
     ${x.image ? `<img src="${esc(thumb(x.image, 320))}" alt="${esc(x.imageAlt || x.name)}" loading="lazy">` : ''}<div>
     <div class="rk">🕯️ Remembering</div>
