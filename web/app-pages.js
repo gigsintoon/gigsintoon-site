@@ -274,6 +274,35 @@ async function showDay(date) {
   }
 }
 
+// Band page filters (owner only, Dec 2026) – same settings as the admin search box.
+let bandData = { releases: [], gigs: [] };
+const BAND_FILTERS = [['unposted', 'Not posted only'], ['Album', 'Albums'], ['Single', 'Singles'], ['EP', 'EPs'], ['Other', 'Other'], ['gigs', 'Gigs']];
+function bandF() { try { return JSON.parse(localStorage.getItem('afindFilters') || '{}'); } catch { return {}; } }
+function renderBandLists() {
+  const owner = isAdmin && !asVisitor, f = owner ? bandF() : {};
+  const tk = t => (['Album', 'Single', 'EP'].includes(t) ? t : 'Other');
+  const rels = bandData.releases.filter(r => !f['ex_' + tk(r.ReleaseType)] && (!f.unposted || (r.Status || 'NotPosted') === 'NotPosted'));
+  const gigs = (f.ex_gigs || f.unposted) ? [] : bandData.gigs;
+  const bar = $('bandFilters');
+  if (bar) {
+    bar.hidden = !owner;
+    if (owner) bar.innerHTML = BAND_FILTERS.map(([k, t]) => { const on = k === 'unposted' ? !!f.unposted : !f['ex_' + k];
+      return `<button type="button" class="afc${on ? ' on' : ''}" data-bf="${k}" aria-pressed="${on}">${k === 'unposted' ? '' : (on ? '✓ ' : '✕ ')}${t}</button>`; }).join('')
+      + (rels.length !== bandData.releases.length || gigs.length !== bandData.gigs.length ? `<span class="muted bfn">Showing ${rels.length} of ${bandData.releases.length} releases</span>` : '');
+  }
+  $('bandGigs').innerHTML = gigs.length ? `<h2>Seen live</h2>${gigs.map(gigCardDated).join('')}` : '';
+  $('bandReleases').innerHTML = rels.length
+    ? rels.map(r => releaseCard(r, { showDate: true })).join('')
+    : `<p class="empty">${bandData.releases.length ? 'Nothing matches these filters.' : 'Nothing to show for this band yet.'}</p>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('#bandFilters .afc'); if (!b) return;
+  const f = bandF(), k = b.dataset.bf;
+  if (k === 'unposted') f.unposted = !f.unposted; else f['ex_' + k] = !f['ex_' + k];
+  try { localStorage.setItem('afindFilters', JSON.stringify(f)); } catch {}
+  renderBandLists();
+});
+
 async function showBand(id) {
   showOnly('bandView');
   $('bandName').textContent = 'Loading…'; $('bandReleases').innerHTML = ''; $('bandGigs').innerHTML = ''; $('bandHandles').textContent = '';
@@ -287,12 +316,10 @@ async function showBand(id) {
     $('bandHandles').textContent = [band.XHandle && `X ${band.XHandle}`, band.InstagramHandle && `Instagram ${band.InstagramHandle}`,
       band.BlueskyHandle && `Bluesky ${band.BlueskyHandle}`, `${releases.length} release${releases.length === 1 ? '' : 's'}`]
       .filter(Boolean).join(' · ');
-    $('bandGigs').innerHTML = bandGigs.length ? `<h2>Seen live</h2>${bandGigs.map(gigCardDated).join('')}` : '';
     setLd({ '@context': 'https://schema.org', '@type': 'MusicGroup', name: band.Name, url: `${SITE}/band/${id}`,
             album: releases.filter(r => !/single/i.test(r.ReleaseType || '')).slice(0, 50).map(relLd) });
-    $('bandReleases').innerHTML = releases.length
-      ? releases.map(r => releaseCard(r, { showDate: true })).join('')
-      : '<p class="empty">Nothing to show for this band yet.</p>';
+    bandData = { releases, gigs: bandGigs };
+    renderBandLists();
   } catch (e) {
     $('bandName').textContent = e.message;
   }
