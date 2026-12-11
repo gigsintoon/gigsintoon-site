@@ -394,14 +394,17 @@ app.http('adminUploadLink', {
     if (!isOwner(request)) return json({ error: 'Not allowed.' }, 403);
     const path = cleanPath(request.query.get('path'));
     const ext = (path || '').split('.').pop().toLowerCase();
-    if (!path || !CONTENT_TYPES[ext]) return json({ ok: false, error: 'Give ?path= ending in .jpg, .jpeg, .png, .webp, .gif or .jfif' }, 400);
+    // Videos too (Dec 2026, for gig reels): .mp4/.mov only under "gig videos/".
+    const VIDEO = { mp4: 'video/mp4', mov: 'video/quicktime' };
+    const types = /^gig videos\//i.test(path || '') ? { ...CONTENT_TYPES, ...VIDEO } : CONTENT_TYPES;
+    if (!path || !types[ext]) return json({ ok: false, error: 'Give ?path= ending in .jpg, .jpeg, .png, .webp, .gif or .jfif (or .mp4/.mov under gig videos/)' }, 400);
     try {
       const blob = mediaContainer().getBlockBlobClient(path);
-      await dropThumbs(path);
+      if (!VIDEO[ext]) await dropThumbs(path);
       const uploadUrl = await blob.generateSasUrl({ permissions: BlobSASPermissions.parse('cw'),
         startsOn: new Date(Date.now() - 60 * 1000), expiresOn: new Date(Date.now() + 15 * 60 * 1000),
-        contentType: CONTENT_TYPES[ext] });
-      return json({ ok: true, path, uploadUrl, contentType: CONTENT_TYPES[ext],
+        contentType: types[ext] });
+      return json({ ok: true, path, uploadUrl, contentType: types[ext],
         url: mediaBaseUrl() + path.split('/').map(encodeURIComponent).join('/'), expiresInMinutes: 15 });
     } catch (err) {
       return failDetail(context, err);
