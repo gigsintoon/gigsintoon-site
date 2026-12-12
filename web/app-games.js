@@ -46,14 +46,17 @@ async function showGuess() {
         <div class="title">${esc(last.title)} (${last.year})</div><div class="meta">${last.tally.correct} of ${last.tally.tries} guessed it</div></div></div>` : ''}`;
     const img = document.querySelector('.gcover img');
     BLUR.slice(1).forEach(b => { const p = new Image(); p.src = `/api/teaser/${g.id}?b=${b}`; });
+    let done = false;   // stops a double tap/second submit revealing twice (Safari error, 12 Dec 2026)
     const reveal = (a, text) => {
+      if (done) return; done = true;
       img.src = a.cover; document.querySelector('.gcover').classList.add('revealed');
       $('guessResult').innerHTML = `${text} <b>${esc(a.artist)} – ${esc(a.title)}</b> (${a.year}). <a href="/?date=${String(a.month).padStart(2, '0')}-${String(a.day).padStart(2, '0')}">See it on its day</a>
         <p class="discover">🎧 New to you? Why not give it a listen today!</p>${a.releaseId ? `<div class="listen" data-rid="${a.releaseId}" hidden></div>` : ''}`;
-      $('guessForm').remove(); $('giveUp').remove();
+      $('guessForm')?.remove(); $('giveUp')?.remove();
     };
     $('guessForm').addEventListener('submit', async e => {
       e.preventDefault();
+      if (done) return;
       const r = await fetch('/api/guess', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ guess: e.target.guess.value, token }) }).then(x => x.json());
       if (r.token) token = r.token;
       if (r.correct) {
