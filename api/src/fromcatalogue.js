@@ -212,7 +212,7 @@ function stats(s) {
     .map(([, e]) => ({ Venue: e.label, N: e.N })), (a, b) => b.N - a.N, (a, b) => cmp(a.Venue, b.Venue)).slice(0, 50);
   const gb = new Map();
   for (const g of posted) for (const x of s.gigBands.get(g.GigId) || []) gb.set(x.BandId, (gb.get(x.BandId) || 0) + 1);
-  const gigBands = sortBy([...gb.entries()].filter(([, n]) => n > 1).map(([id, n]) => ({ BandId: id, Name: s.bands.get(id).Name, N: n })), (a, b) => b.N - a.N, (a, b) => cmp(a.Name, b.Name)).slice(0, 50);
+  const gigBands = sortBy([...gb.entries()].map(([id, n]) => ({ BandId: id, Name: s.bands.get(id).Name, N: n })), (a, b) => b.N - a.N, (a, b) => cmp(a.Name, b.Name));
   const ch = V.filter(r => r.ChartPosition != null);
   const charts = { Charted: ch.length, Top10: ch.length ? ch.filter(r => r.ChartPosition <= 10).length : null, No1: ch.length ? ch.filter(r => r.ChartPosition === 1).length : null };
   gt.BandsSeen = gb.size; gt.FirstGigYear = gigYears.length ? gigYears[0].Year : null;   // gigs section tiles (13 Dec 2026)
