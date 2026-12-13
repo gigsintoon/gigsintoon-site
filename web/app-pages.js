@@ -408,7 +408,7 @@ async function showStats() {
         <div><b>${t.Top10 || 0}</b><span>UK top tens</span></div>
       </div>
       <div class="statgrid">
-        <section><h2>Most-posted bands</h2>${bars(s.topBands, null, 'N', bandLink)}</section>
+        <section><h2>Bands with the most releases</h2>${bars(s.topBands, null, 'N', bandLink)}</section>
         <section><h2>Releases by decade</h2>${bars(s.decades, r => r.Decade + 's')}</section>
         <section><h2>Busiest years</h2>${bars(s.topYears, null, 'N', r => `<button class="bandlink" data-year="${r.Year}">${r.Year}</button>`)}</section>
         <section><h2>Albums, singles & EPs</h2>${bars(s.types, r => r.Type)}</section>
