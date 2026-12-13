@@ -385,10 +385,13 @@ async function showWeek() {
 }
 
 // Stats
-function bars(rows, label, val = 'N', link) {
+// show: how many rows to show before a "Show more" button (Michael, 13 Dec 2026: expandable stats lists)
+function bars(rows, label, val = 'N', link, show = 0) {
   const max = Math.max(1, ...rows.map(r => r[val]));
-  return `<div class="bars">${rows.map(r => `<div class="barrow"><span class="bl">${link ? link(r) : esc(label(r))}</span>
-    <span class="bt"><i style="width:${Math.round(r[val] / max * 100)}%"></i></span><span class="bn">${r[val]}</span></div>`).join('')}</div>`;
+  const extra = show && rows.length > show ? rows.length - show : 0;
+  return `<div class="bars${extra ? ' collapsed' : ''}">${rows.map((r, i) => `<div class="barrow${extra && i >= show ? ' more' : ''}"><span class="bl">${link ? link(r) : esc(label(r))}</span>
+    <span class="bt"><i style="width:${Math.round(r[val] / max * 100)}%"></i></span><span class="bn">${r[val]}</span></div>`).join('')}</div>` +
+    (extra ? `<button class="statmore" type="button" aria-expanded="false">Show ${extra} more</button>` : '');
 }
 async function showStats() {
   showOnly('statsView');
@@ -398,23 +401,41 @@ async function showStats() {
     const s = await api('stats');
     const t = s.totals;
     const bandLink = r => `<button class="bandlink" data-band="${r.BandId}">${esc(r.Name)}</button>`;
+    const venueLink = r => `<button class="bandlink" data-venue="${esc(r.Venue)}">${esc(r.Venue)}</button>`;
     $('statsBody').innerHTML = `
+      <h2 class="stathead">🎵 Releases</h2>
       <div class="tiles">
         <div><b>${t.Releases.toLocaleString('en-GB')}</b><span>releases</span></div>
         <div><b>${t.Bands}</b><span>bands</span></div>
-        <div><b>${t.Gigs}</b><span>gig memories (and counting)</span></div>
-        <div><b>${t.Venues}</b><span>venues</span></div>
+        <div><b>${t.FirstYear || '–'}</b><span>oldest release</span></div>
+        <div><b>${t.Charted ? t.Charted.toLocaleString('en-GB') : 0}</b><span>UK chart hits</span></div>
         <div><b>${t.No1 || 0}</b><span>UK number ones</span></div>
         <div><b>${t.Top10 || 0}</b><span>UK top tens</span></div>
       </div>
       <div class="statgrid">
-        <section><h2>Bands with the most releases</h2>${bars(s.topBands, null, 'N', bandLink)}</section>
+        <section><h2>Bands with the most releases</h2>${bars(s.topBands, null, 'N', bandLink, 10)}</section>
         <section><h2>Releases by decade</h2>${bars(s.decades, r => r.Decade + 's')}</section>
-        <section><h2>Busiest years</h2>${bars(s.topYears, null, 'N', r => `<button class="bandlink" data-year="${r.Year}">${r.Year}</button>`)}</section>
+        <section><h2>Busiest years</h2>${bars(s.topYears, null, 'N', r => `<button class="bandlink" data-year="${r.Year}">${r.Year}</button>`, 10)}</section>
         <section><h2>Albums, singles & EPs</h2>${bars(s.types, r => r.Type)}</section>
-        <section><h2>Gigs by year</h2><p class="wip">🎫 Gig memories are a work in progress – more tickets and setlists are being added all the time.</p>${bars(s.gigYears, r => r.Year)}</section>
-        <section><h2>Most-visited venues</h2><p class="wip">So far – still adding gigs!</p>${bars(s.venues, null, 'N', r => `<button class="bandlink" data-venue="${esc(r.Venue)}">${esc(r.Venue)}</button>`)}</section>
-        ${s.gigBands.length ? `<section><h2>Seen live most</h2>${bars(s.gigBands, null, 'N', bandLink)}</section>` : ''}
+      </div>
+      <h2 class="stathead">🎫 Gigs</h2>
+      <p class="wip">Gig memories are a work in progress – more tickets and setlists are being added all the time.</p>
+      <div class="tiles">
+        <div><b>${t.Gigs}</b><span>gigs</span></div>
+        <div><b>${t.Venues}</b><span>venues</span></div>
+        <div><b>${t.BandsSeen || 0}</b><span>bands seen live</span></div>
+        <div><b>${t.FirstGigYear || '–'}</b><span>first gig</span></div>
+      </div>
+      <div class="statgrid">
+        ${s.gigBands.length ? `<section><h2>Seen live most</h2>${bars(s.gigBands, null, 'N', bandLink, 10)}</section>` : ''}
+        <section><h2>Most-visited venues</h2>${bars(s.venues, null, 'N', venueLink, 10)}</section>
+        <section><h2>Gigs by year</h2>${bars(s.gigYears, r => r.Year)}</section>
       </div>`;
+    $('statsBody').onclick = e => {
+      const b = e.target.closest('.statmore'); if (!b) return;
+      const list = b.previousElementSibling, open = list.classList.toggle('collapsed') === false;
+      const n = list.querySelectorAll('.more').length;
+      b.textContent = open ? 'Show fewer' : `Show ${n} more`; b.setAttribute('aria-expanded', open);
+    };
   } catch (e) { $('statsBody').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
 }

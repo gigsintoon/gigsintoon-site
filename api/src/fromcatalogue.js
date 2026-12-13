@@ -203,18 +203,19 @@ function stats(s) {
   const ci = k => (k == null ? null : String(k).toLowerCase());
   const tot = { Releases: V.length, Bands: new Set(V.map(r => r.BandId)).size, FirstYear: V.length ? Math.min(...V.map(r => r.ReleaseYear)) : null };
   const gt = { Gigs: posted.length, Venues: new Set(posted.map(g => ci(vnOf(s, g))).filter(x => x != null)).size };
-  const topBands = sortBy(countTop(V, r => r.BandId, r => r.BandId).map(([id, e]) => ({ BandId: id, Name: s.bands.get(id).Name, N: e.N })), (a, b) => b.N - a.N, (a, b) => cmp(a.Name, b.Name)).slice(0, 15);
+  const topBands = sortBy(countTop(V, r => r.BandId, r => r.BandId).map(([id, e]) => ({ BandId: id, Name: s.bands.get(id).Name, N: e.N })), (a, b) => b.N - a.N, (a, b) => cmp(a.Name, b.Name)).slice(0, 50);
   const decades = sortBy(countTop(V, r => Math.floor(r.ReleaseYear / 10) * 10, () => 0).map(([k, e]) => ({ Decade: k, N: e.N })), (a, b) => a.Decade - b.Decade);
   const types = sortBy(countTop(V, r => r.ReleaseType, r => r.ReleaseType).map(([k, e]) => ({ Type: k, N: e.N })), (a, b) => b.N - a.N);
-  const topYears = sortBy(countTop(V, r => r.ReleaseYear, () => 0).map(([k, e]) => ({ Year: k, N: e.N })), (a, b) => b.N - a.N).slice(0, 10);
+  const topYears = sortBy(countTop(V, r => r.ReleaseYear, () => 0).map(([k, e]) => ({ Year: k, N: e.N })), (a, b) => b.N - a.N).slice(0, 30);
   const gigYears = sortBy(countTop(posted, g => +d10(g.GigDate).slice(0, 4), () => 0).map(([k, e]) => ({ Year: k, N: e.N })), (a, b) => a.Year - b.Year);
   const venues = sortBy(countTop(posted.filter(g => { const v = s.venues.get(g.VenueId); return (v && v.Name != null) || g.VenueAsBilled != null; }), g => ci(vnOf(s, g)), g => vnOf(s, g))
-    .map(([, e]) => ({ Venue: e.label, N: e.N })), (a, b) => b.N - a.N, (a, b) => cmp(a.Venue, b.Venue)).slice(0, 10);
+    .map(([, e]) => ({ Venue: e.label, N: e.N })), (a, b) => b.N - a.N, (a, b) => cmp(a.Venue, b.Venue)).slice(0, 50);
   const gb = new Map();
   for (const g of posted) for (const x of s.gigBands.get(g.GigId) || []) gb.set(x.BandId, (gb.get(x.BandId) || 0) + 1);
-  const gigBands = sortBy([...gb.entries()].filter(([, n]) => n > 1).map(([id, n]) => ({ BandId: id, Name: s.bands.get(id).Name, N: n })), (a, b) => b.N - a.N, (a, b) => cmp(a.Name, b.Name)).slice(0, 10);
+  const gigBands = sortBy([...gb.entries()].filter(([, n]) => n > 1).map(([id, n]) => ({ BandId: id, Name: s.bands.get(id).Name, N: n })), (a, b) => b.N - a.N, (a, b) => cmp(a.Name, b.Name)).slice(0, 50);
   const ch = V.filter(r => r.ChartPosition != null);
   const charts = { Charted: ch.length, Top10: ch.length ? ch.filter(r => r.ChartPosition <= 10).length : null, No1: ch.length ? ch.filter(r => r.ChartPosition === 1).length : null };
+  gt.BandsSeen = gb.size; gt.FirstGigYear = gigYears.length ? gigYears[0].Year : null;   // gigs section tiles (13 Dec 2026)
   return { totals: { ...tot, ...gt, ...charts }, topBands, decades, types, topYears, gigYears, venues, gigBands };
 }
 
