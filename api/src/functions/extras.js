@@ -152,3 +152,52 @@ app.http('adminSync', {
     return S.sync(request, context);
   }
 });
+
+// POST /api/manage/band-handles (owner or the helper workflow) {updates:[{name?, x?, instagram?, bluesky?, hashtag?}], dry?}
+// Saves each band's social handles on the band itself (Michael, 13 Dec 2026), so posts and scheduled tasks can
+// read them from the site instead of a separate handles document. A band is found by its name, or else by its
+// X handle (the band's saved XHandle, or the @handle its write-ups use). Only fields given are changed;
+// an empty string clears one. dry:true shows what would change without saving.
+app.http('adminBandHandles', {
+  methods: ['POST'],
+  authLevel: 'anonymous',
+  route: 'manage/band-handles',
+  handler: async (request, context) => {
+    if (!isOwner(request) && !isRunner(request)) return json({ error: 'Not allowed.' }, 403);
+    try {
+      const b = await request.json();
+      const ups = Array.isArray(b.updates) ? b.updates.slice(0, 2000) : [];
+      const { cat, fc } = require('../shared-releases');
+      const map = fc.handleMap(await cat.use(request));   // { handle (no @, lower case): {id, ...} } from write-ups
+      const low = s => String(s || '').trim().toLowerCase();
+      const clean = (v, f) => {
+        if (v == null) return undefined;
+        let s = String(v).trim(); if (!s) return null;
+        if (f === 'Hashtag') return '#' + s.replace(/^#+/, '').replace(/[^\w]/g, '');
+        return '@' + s.replace(/^@+/, '');
+      };
+      const FIELDS = [['x', 'XHandle'], ['instagram', 'InstagramHandle'], ['bluesky', 'BlueskyHandle'], ['hashtag', 'Hashtag']];
+      const run = t => {
+        const changed = [], missing = [];
+        for (const u of ups) {
+          let band = u.name ? t.Bands.find(x => low(x.Name) === low(u.name)) : null;
+          const xh = low(u.x).replace(/^@/, '');
+          if (!band && xh) band = t.Bands.find(x => low(x.XHandle).replace(/^@/, '') === xh)
+            || (map[xh] && t.Bands.find(x => x.BandId === map[xh].id)) || null;
+          if (!band) { missing.push(u.name || u.x); continue; }
+          const diff = {};
+          for (const [k, f] of FIELDS) {
+            const v = clean(u[k], f);
+            if (v === undefined || (band[f] || null) === v) continue;
+            diff[f] = [band[f] || null, v];
+            if (!b.dry) band[f] = v;
+          }
+          if (Object.keys(diff).length) { changed.push({ id: band.BandId, name: band.Name, ...diff }); if (!b.dry) band.UpdatedAt = new Date().toISOString(); }
+        }
+        return { changed, missing };
+      };
+      const out = b.dry ? run(JSON.parse(JSON.stringify(await M.read(['Bands'])))) : await M.change(['Bands'], run, 'band-handles');
+      return json({ ok: true, dry: !!b.dry, updated: out.changed.length, changed: out.changed, missing: out.missing });
+    } catch (err) { return fail(context, err); }
+  }
+});
