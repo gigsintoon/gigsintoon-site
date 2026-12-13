@@ -196,7 +196,9 @@ function countTop(items, keyFn, labelFn) {
 function stats(s) {
   const T = today();
   const V = s.Releases.filter(r => visible(r, T));
-  const posted = s.Gigs.filter(g => g.Status === 'Posted');
+  // Every gig he's been to up to today counts (Michael, 13 Dec 2026: new gigs wait as NotPosted for their
+  // anniversary post, so counting only Posted ones left 2026 at 2 gigs). DoNotPost gigs stay out.
+  const posted = s.Gigs.filter(g => g.Status !== 'DoNotPost' && d10(g.GigDate) <= T.s);
   const ci = k => (k == null ? null : String(k).toLowerCase());
   const tot = { Releases: V.length, Bands: new Set(V.map(r => r.BandId)).size, FirstYear: V.length ? Math.min(...V.map(r => r.ReleaseYear)) : null };
   const gt = { Gigs: posted.length, Venues: new Set(posted.map(g => ci(vnOf(s, g))).filter(x => x != null)).size };
