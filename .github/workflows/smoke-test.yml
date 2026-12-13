@@ -1,0 +1,56 @@
+name: Smoke test
+# Two checks (Michael, 13 Dec 2026):
+#  - on every pull request: every script parses, so a typo can't break the site;
+#  - after each deploy to main (and daily): the live pages load on desktop and iPhone with no JavaScript errors.
+#    A failure opens a GitHub issue, which emails the owner.
+on:
+  pull_request:
+    branches: [main]
+  workflow_run:
+    workflows: ["Azure Static Web Apps CI/CD"]
+    types: [completed]
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  syntax:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Check every script parses
+        run: |
+          fail=0
+          for f in $(git ls-files 'web/*.js' 'api/src/*.js' 'api/src/**/*.js'); do node --check "$f" || { echo "::error file=$f::does not parse"; fail=1; }; done
+          python3 -c "import json;json.load(open('web/staticwebapp.config.json'))" || { echo "::error::staticwebapp.config.json is not valid JSON"; fail=1; }
+          exit $fail
+  live:
+    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Wait for the new version to be live
+        if: github.event_name == 'workflow_run'
+        run: sleep 90
+      - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
+      - name: Load the main pages
+        id: smoke
+        run: node tools/smoke/smoke.mjs 2>&1 | tee smoke.txt
+      - name: Open an issue if anything failed
+        if: failure()
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "Site check failed $(date -u +%F)" \
+            --body "The smoke test found problems on the live site:
+
+          \`\`\`
+          $(tail -40 smoke.txt)
+          \`\`\`
+          Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
