@@ -47,12 +47,14 @@ async function showGuess() {
     const img = document.querySelector('.gcover img');
     BLUR.slice(1).forEach(b => { const p = new Image(); p.src = `/api/teaser/${g.id}?b=${b}`; });
     let done = false;   // stops a double tap/second submit revealing twice (Safari error, 12 Dec 2026)
-    const reveal = (a, text) => {
+    const started = Date.now();
+    const reveal = (a, text, won) => {
       if (done) return; done = true;
       img.src = a.cover; document.querySelector('.gcover').classList.add('revealed');
       $('guessResult').innerHTML = `${text} <b>${esc(a.artist)} – ${esc(a.title)}</b> (${a.year}). <a href="/?date=${String(a.month).padStart(2, '0')}-${String(a.day).padStart(2, '0')}">See it on its day</a>
         <p class="discover">🎧 New to you? Why not give it a listen today!</p>${a.releaseId ? `<div class="listen" data-rid="${a.releaseId}" hidden></div>` : ''}`;
       $('guessForm')?.remove(); $('giveUp')?.remove();
+      shareButton(won, wrong, Date.now() - started, daily);
     };
     $('guessForm').addEventListener('submit', async e => {
       e.preventDefault();
@@ -60,7 +62,7 @@ async function showGuess() {
       const r = await fetch('/api/guess', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ guess: e.target.guess.value, token }) }).then(x => x.json());
       if (r.token) token = r.token;
       if (r.correct) {
-        reveal(r.answer, wrong ? `🎉 Got it in ${wrong + 1}!` : '🎉 First time – spot on!');
+        reveal(r.answer, wrong ? `🎉 Got it in ${wrong + 1}!` : '🎉 First time – spot on!', true);
         if (r.win) joinBoard(r);
         return;
       }
@@ -73,9 +75,25 @@ async function showGuess() {
     });
     $('giveUp').addEventListener('click', async () => {
       const r = await fetch('/api/guess', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ giveUp: true, token }) }).then(x => x.json());
-      if (r.answer) reveal(r.answer, 'It was');
+      if (r.answer) reveal(r.answer, 'It was', false);
     });
   } catch (e) { $('guessBody').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+// Share your result without giving the answer away (Michael, 13 Dec 2026), Wordle-style:
+// 🟥 per wrong guess, 🟩 for the right one (or ❌ if you gave up), the time, and the link.
+function shareButton(won, wrong, ms, daily) {
+  const d = new Date(), when = daily ? `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}` : 'this week';
+  const grid = '🟥'.repeat(Math.min(wrong, 8)) + (won ? '🟩' : '❌');
+  const line = won ? `Got it in ${wrong + 1} guess${wrong ? 'es' : ''} ⏱ ${fmtTime(ms)}` : `Beaten after ${wrong} guesses`;
+  const text = `🎵 Guess the Cover – ${when}\n${grid}\n${line}\nCan you beat me? 👉 www.gigsintoon.co.uk/?page=guess`;
+  $('guessResult').insertAdjacentHTML('afterend', `<div class="gshare"><button type="button" class="btn" id="shareGuess">📤 Share my result</button>
+    <span id="shareMsg" class="muted" role="status"></span></div>`);
+  $('shareGuess').addEventListener('click', async () => {
+    try {
+      if (navigator.share) { await navigator.share({ text }); return; }
+      await navigator.clipboard.writeText(text); $('shareMsg').textContent = 'Copied – paste it anywhere!';
+    } catch (e) { if (e && e.name !== 'AbortError') $('shareMsg').textContent = 'Couldn\'t share – try copying instead.'; }
+  });
 }
 function fmtTime(ms) { const s = Math.round(ms / 1000); return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s` : `${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m`; }
 function boardHtml(list, admin) {

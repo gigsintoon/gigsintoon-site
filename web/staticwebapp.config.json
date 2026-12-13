@@ -48,6 +48,10 @@
       "rewrite": "/contact.html"
     },
     {
+      "route": "/links",
+      "rewrite": "/links.html"
+    },
+    {
       "route": "/admin/add",
       "rewrite": "/add.html",
       "allowedRoles": [
