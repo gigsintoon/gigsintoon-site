@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Gig tonight – Gigs in toon</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/styles.css?v=20261213b">
+  <link rel="stylesheet" href="/admin.css?v=20261130a">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap bar"><a class="brand" href="/">Gigs in <span>toon</span></a></div>
+    <div id="adminBar" class="adminbar" data-static></div>
+  </header>
+  <script src="/adminbar.js?v=20261213a"></script>
+  <main class="wrap tonight">
+    <h1>🎫 Gig tonight</h1>
+    <p class="muted help">Add the gig from your phone: photos, bands and a line about the night. It's saved to the site
+      (as "not posted", ready for its anniversary next year) and the X, Bluesky and Instagram posts are written for you.
+      Then just tell Claude <b>“post tonight's gig”</b>.</p>
+    <form id="gform" class="form tform">
+      <label>Date <input type="date" name="date" required></label>
+      <label>Headliner <input name="headliner" list="bandList" required autocomplete="off" placeholder="e.g. Ash"></label>
+      <label>Support <input name="support" list="bandList" autocomplete="off" placeholder="e.g. Wynona Bleach (comma between bands)"></label>
+      <label>Venue <input name="venue" list="venueList" required autocomplete="off" placeholder="e.g. Northumbria University"></label>
+      <label>Town or city <input name="city" value="Newcastle" required></label>
+      <label>Tour <input name="tour" placeholder="optional, e.g. 1977 30th Anniversary Tour"></label>
+      <label>A line about the night <textarea name="writeUp" rows="3" required placeholder="Really enjoyed tonight's gig – … were fantastic!"></textarea></label>
+      <label>Photos <input type="file" name="photos" accept="image/*" multiple></label>
+      <div id="previews" class="tprev"></div>
+      <button class="btn" type="submit">Save the gig</button>
+      <p id="gmsg" class="muted" role="status"></p>
+    </form>
+    <section id="drafts" hidden>
+      <h2>Your posts</h2>
+      <p class="muted">These are ready for Claude. You can also copy one and post it yourself.</p>
+      <div id="draftList"></div>
+    </section>
+    <datalist id="bandList"></datalist><datalist id="venueList"></datalist>
+  </main>
+  <script src="/tonight.js?v=20261213a"></script>
+</body>
+</html>

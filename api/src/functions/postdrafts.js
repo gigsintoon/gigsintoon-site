@@ -56,7 +56,7 @@ function build(s, d) {
       x, xReply: `Everything else released on ${ord(+d.day)} ${MONTHS[d.month - 1]} 👉 ${dayLink}`,
       bluesky: bluesky.length > 300 ? bs.out : bluesky,
       blueskyReply: bluesky.length > 300 ? `More from this day on ${dayLink}` : null,
-      instagram: `${ig.out}\n\nMore on gigsintoon.co.uk (link in bio)\n\n${['#OnThisDay', decadeTag(r.ReleaseYear)].filter(Boolean).join(' ')}`,
+      instagram: `${ig.out}\n\nMore on gigsintoon.co.uk (link in bio)\n\n${[/^#OnThisDay/.test(ig.out) ? '' : '#OnThisDay', decadeTag(r.ReleaseYear)].filter(Boolean).join(' ')}`,
       check: [...new Set(check)]
     });
   }

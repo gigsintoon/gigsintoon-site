@@ -1,0 +1,77 @@
+// "Gig tonight" (Michael, 13 Dec 2026): add a gig from the phone, upload the photos, save it to the site and show
+// the X / Bluesky / Instagram text the site writes for it. A to-do is left for Claude to post it.
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const form = $('gform');
+form.date.value = new Date().toLocaleDateString('en-CA');
+// Suggestions for band and venue names, so they match what's already on the site
+fetch('/api/stats').then(r => r.json()).then(s => {
+  $('venueList').innerHTML = (s.venues || []).map(v => `<option value="${esc(v.Venue.replace(/,.*$/, ''))}">`).join('');
+}).catch(() => {});
+fetch('/api/search?all=1').then(r => r.json()).then(s => {
+  $('bandList').innerHTML = (s.bands || []).map(b => `<option value="${esc(b.Name)}">`).join('');
+}).catch(() => {});
+form.photos.addEventListener('change', () => {
+  $('previews').innerHTML = [...form.photos.files].map(f => `<img src="${URL.createObjectURL(f)}" alt="">`).join('');
+});
+// Shrink a phone photo to 2048px on the long side before uploading (keeps the site quick)
+function shrink(file) {
+  return new Promise((ok, bad) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 2048 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => b ? ok(b) : bad(new Error('Could not read the photo')), 'image/jpeg', 0.88);
+    };
+    img.onerror = () => bad(new Error('Could not read ' + file.name + ' (try a JPEG)'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+async function upload(path, blob) {
+  const l = await fetch('/api/manage/upload-link?path=' + encodeURIComponent(path), { method: 'POST' }).then(r => r.json());
+  if (!l.ok) throw new Error(l.error || 'No upload link');
+  const r = await fetch(l.uploadUrl, { method: 'PUT', headers: { 'x-ms-blob-type': 'BlockBlob', 'Content-Type': 'image/jpeg' }, body: blob });
+  if (r.status !== 201) throw new Error('Photo upload failed (' + r.status + ')');
+  return path;
+}
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = form.querySelector('button'); btn.disabled = true;
+  const msg = t => { $('gmsg').textContent = t; };
+  try {
+    const d = new Date(form.date.value + 'T12:00:00');
+    const head = form.headliner.value.trim();
+    const support = form.support.value.split(',').map(x => x.trim()).filter(Boolean);
+    const stem = `gig photos/${MON[d.getMonth()]} ${d.getDate()} ${d.getFullYear()} ${head.replace(/[\\/:*?"<>|]/g, '')}`;
+    const files = [...form.photos.files], images = [];
+    for (const [i, f] of files.entries()) {
+      msg(`Uploading photo ${i + 1} of ${files.length}…`);
+      images.push({ kind: 'Photo', path: await upload(`${stem} ${i + 1}.jpg`, await shrink(f)) });
+    }
+    msg('Saving the gig…');
+    const body = { date: form.date.value, bands: [head, ...support], venue: form.venue.value.trim(), city: form.city.value.trim(),
+                   tour: form.tour.value.trim() || null, status: 'NotPosted', writeUp: form.writeUp.value.trim(), images };
+    const g = await fetch('/api/manage/gig', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+    if (!g.gigId) throw new Error(g.error || 'The gig was not saved');
+    // Leave a note for Claude to post it
+    await fetch('/api/manage/todos', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'add', owner: 'Claude', title: `Post tonight's gig: ${[head, ...support].join(' / ')} (gig ${g.gigId})`,
+        detail: `Saved from the Gig tonight page with ${images.length} photo(s). Text from /api/manage/post-drafts?date=${form.date.value.slice(5)}&gig=${g.gigId}.` }) }).catch(() => {});
+    msg(`Saved as gig ${g.gigId}. Now tell Claude “post tonight's gig”.`);
+    const p = await fetch(`/api/manage/post-drafts?date=${form.date.value.slice(5)}&gig=${g.gigId}`).then(r => r.json());
+    const post = (p.posts || [])[0];
+    if (post) {
+      $('drafts').hidden = false;
+      $('draftList').innerHTML = [['X', post.x + (post.xReply ? '' : '')], ['Bluesky', post.bluesky], ['Instagram', post.instagram]].map(([n, t]) =>
+        `<div class="tdraft"><h3>${n}</h3><pre>${esc(t)}</pre><button type="button" class="ghost" data-copy="${esc(t)}">Copy</button></div>`).join('') +
+        (post.check.length ? `<p class="muted">To check: ${post.check.map(esc).join('; ')}</p>` : '');
+    }
+  } catch (err) { msg('⚠️ ' + err.message); }
+  btn.disabled = false;
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed'; }
+});
