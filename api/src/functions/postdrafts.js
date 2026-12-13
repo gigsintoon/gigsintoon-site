@@ -66,12 +66,25 @@ function build(s, d) {
     if (!text) check.push('No write-up on the gig');
     if (!g.PlaylistUrl) check.push('No Deezer setlist playlist – ask Michael whether to make one');
     const link = `www.gigsintoon.co.uk/gig/${g.GigId}`;
-    const ig = swap(text, 'InstagramHandle'), bs = swap(text, 'BlueskyHandle');
+    // Gig write-ups name the bands in plain words: tag the first mention of each band (or add a tag line)
+    const gb = (s.gigBands.get(g.GigId) || []).map(x => s.bands.get(x.BandId)).filter(Boolean);
+    const tagBands = (t, field) => {
+      for (const b of gb) {
+        const h = field === 'XHandle' ? (b.XHandle || tag(b.Name)) : (b[field] || tag(b.Name));
+        if (t.includes(h)) continue;
+        const re = new RegExp(`\\b${b.Name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+        t = re.test(t) ? t.replace(re, h) : `${t}\n\n${h}`;
+      }
+      return t;
+    };
+    const xText = /@\w/.test(text) ? text : tagBands(text, 'XHandle');
+    const ig = /@\w/.test(text) ? swap(text, 'InstagramHandle') : { out: tagBands(text, 'InstagramHandle'), check: [] };
+    const bs = /@\w/.test(text) ? swap(text, 'BlueskyHandle') : { out: tagBands(text, 'BlueskyHandle'), check: [] };
     check.push(...ig.check);
     const bsText = `${bs.out}${g.PlaylistUrl ? `\n\n🎧 ${g.PlaylistUrl}` : ''}\n\n${link}`;
     posts.push({
       kind: 'gig', id: g.GigId, bands: g.Bands, venue: g.Venue, year: g.GigYear, status: g.Status, photos: g.Images || [],
-      x: text + (g.PlaylistUrl ? `\n\n🎧 ${g.PlaylistUrl}` : ''),
+      x: xText + (g.PlaylistUrl ? `\n\n🎧 ${g.PlaylistUrl}` : ''),
       xReply: `Photos, setlist and more from this gig 👉 ${link}`,
       bluesky: bsText.length > 300 ? bs.out : bsText,
       blueskyReply: bsText.length > 300 ? `More from this gig on ${link}` : null,
