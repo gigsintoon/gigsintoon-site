@@ -42,11 +42,11 @@ async function cardFor(kind, key) {
     const rel = day.releases || [], gigs = day.gigs || [];
     const label = `${ord(d)} ${MONTHS[m - 1]}`;
     const bits = [];
-    if (rel.length) bits.push(`${rel.length} release${rel.length === 1 ? '' : 's'} from my collection, including ${list(rel.slice(0, 3).map(r => `${r.Title} by ${r.Artist} (${r.ReleaseYear})`))}`);
-    if (gigs.length) bits.push(`gig memories of ${list(gigs.slice(0, 3).map(g => String(g.Bands || '').split(' / ')[0] + ` (${g.GigYear})`))}`);
-    const cover = rel.find(r => r.CoverUrl);
-    return { target, image: cover ? cover.CoverUrl : DEFAULT_IMG,
-      imageAlt: cover ? `Cover of ${cover.Title} by ${cover.Artist}` : 'Gigs in toon',
+    // No titles or covers (Michael, 13 Dec 2026): the X reply cards were giving away posts due later in the day
+    if (rel.length) bits.push(`${rel.length} release${rel.length === 1 ? '' : 's'} from my collection`);
+    if (gigs.length) bits.push(`${gigs.length} gig memor${gigs.length === 1 ? 'y' : 'ies'}`);
+    return { target, image: DEFAULT_IMG,
+      imageAlt: `Gigs in toon: on this day, ${label}`,
       title: `On this day, ${label} – Gigs in toon`,
       description: bits.length ? clip(`On the ${label}: ${bits.join(', and ')}.`, 240) : `What came out on the ${label}, from a lifetime of music I love.` };
   }
@@ -113,9 +113,9 @@ async function cardImage(kind, key) {
     const [m, d] = key.split('-').map(Number);
     const day = await api(`/api/onthisday?month=${m}&day=${d}`) || {};
     const rel = day.releases || [], gigs = day.gigs || [];
-    const cover = rel.find(r => r.CoverUrl); img = cover && cover.CoverUrl;
+    img = null;   // date card with the record graphic, no cover (spoiler-free, 13 Dec 2026)
     pill = 'ON THIS DAY'; head = `${ord(d)} ${MONTHS[m - 1]}`;
-    sub = cover ? `${cover.Title} – ${cover.Artist}` : '';
+    sub = 'What came out on this day?';
     meta = [rel.length ? `${rel.length} release${rel.length === 1 ? '' : 's'}` : '', gigs.length ? `${gigs.length} gig memor${gigs.length === 1 ? 'y' : 'ies'}` : ''].filter(Boolean).join(' · ');
   } else if (kind === 'gig' && /^\d{1,6}$/.test(key)) {
     const g = (await api(`/api/gigs/${key}`) || {}).gig;
