@@ -389,3 +389,13 @@ body.noscroll{overflow:hidden}
 .bars.collapsed .barrow.more { display: none; }
 .statmore { margin-top: 8px; background: none; border: 1px solid var(--line, #333); color: var(--accent, #f2b134); border-radius: 999px; padding: 5px 14px; cursor: pointer; font: inherit; font-size: .9rem; }
 .statmore:hover { border-color: var(--accent, #f2b134); }
+.gshare{margin:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+/* Links page for the Instagram bio (13 Dec 2026) */
+.linkspage{min-height:100vh}
+.links{max-width:520px;margin:0 auto;padding:40px 18px;display:flex;flex-direction:column;gap:12px;text-align:center}
+.lbrand{font-size:2rem;font-weight:800;color:var(--text);text-decoration:none}.lbrand span{color:var(--accent)}
+.lbtn{display:block;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);text-decoration:none;font-weight:600}
+.lbtn:hover,.lbtn:focus-visible{border-color:var(--accent)}
+.lbtn.main{background:var(--accent);color:#111;border-color:var(--accent)}
+.lbtn small{display:block;font-weight:400;font-size:.85rem;opacity:.8;margin-top:2px}
+.lsocial{margin-top:14px}

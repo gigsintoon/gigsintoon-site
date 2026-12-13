@@ -221,7 +221,7 @@ function stats(s) {
 
 function sitemapUrls(s) {
   const T = today();
-  const urls = ['/', '/about', '/contact', '/?page=favourites', '/?page=week', '/?page=stats', '/?page=guess', '/?page=aoty'];
+  const urls = ['/', '/about', '/contact', '/links', '/?page=favourites', '/?page=week', '/?page=stats', '/?page=guess', '/?page=aoty'];
   for (let m = 1; m <= 12; m++) for (let d = 1; d <= new Date(Date.UTC(2024, m, 0)).getUTCDate(); d++) urls.push(`/?date=${pad(m)}-${pad(d)}`);
   // Everything in the collection released up to today, posted or not (Michael, 13 Dec 2026); DoNotPost stays out
   const V = s.Releases.filter(r => r.Status !== 'DoNotPost' && d10(r.ReleaseDate) <= T.s);
