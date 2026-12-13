@@ -66,6 +66,19 @@
       ]
     },
     {
+      "route": "/admin/tonight",
+      "rewrite": "/tonight.html",
+      "allowedRoles": [
+        "owner"
+      ]
+    },
+    {
+      "route": "/tonight.*",
+      "allowedRoles": [
+        "owner"
+      ]
+    },
+    {
       "route": "/todo.*",
       "allowedRoles": [
         "owner"
