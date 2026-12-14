@@ -58,7 +58,8 @@ addEventListener('error', e => {
   img.removeAttribute('srcset');
   let m = src.startsWith(MEDIA_BASE + 'thumbs/') && src.slice(MEDIA_BASE.length + 7).match(/^(\d+)\/(.+)$/);
   if (m) { img.src = `/api/thumbnail?w=${m[1]}&p=${encodeURIComponent(decodeURIComponent(m[2]))}`; return; }
-  m = src.includes('/api/thumbnail?') && new URL(src).searchParams.get('p');
+  // new URL needs a base for relative addresses (Chrome error on Favourites, 14 Dec 2026)
+  try { m = src.includes('/api/thumbnail?') && new URL(src, location.href).searchParams.get('p'); } catch { m = null; }
   if (m) img.src = MEDIA_BASE + m.split('/').map(encodeURIComponent).join('/');
 }, true);
 // Banners above On this day (Albums of the year, This week's vote) arrive a moment after the page. If the last
