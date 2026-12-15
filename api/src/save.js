@@ -771,7 +771,10 @@ async function sheetSync(request, context) {
       b.rows = JSON.parse((await c.downloadToBuffer()).toString('utf8'));
     }
     const rows = Array.isArray(b.rows) ? b.rows.slice(0, 8000) : [];
-    const norm = s => String(s ?? '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[^a-z0-9']+/g, ' ').trim();
+    // Loose matching (15 Dec 2026): ignore apostrophes and punctuation, & = and, a leading "The", a trailing "EP",
+    // and notes in brackets like (CD) / (single) / (vinyl) that the sheet adds
+    const norm = s => String(s ?? '').toLowerCase().replace(/\((cd|single|vinyl|7"?|12"?|cd\d|digital|remastered)\)/g, ' ')
+      .replace(/&/g, ' and ').replace(/[’‘`']/g, '').replace(/[^a-z0-9]+/g, ' ').replace(/^the /, '').replace(/ ep$/, '').trim();
     const run = t => {
       const byBand = new Map();
       for (const x of t.Bands) byBand.set(norm(x.Name), x);
