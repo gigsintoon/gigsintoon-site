@@ -10,7 +10,8 @@ const nice = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 
 function diff(a, b) {
   if (a == null || b == null) return '';
   const d = a - b;
-  return ` <span class="${d > 0 ? 'up' : d < 0 ? 'down' : 'muted'}">${d > 0 ? '+' : ''}${d.toLocaleString('en-GB')}</span>`;
+  if (!d) return '';                               // no change: show nothing (Michael, 15 Dec 2026); drops show as a red minus
+  return ` <span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : '−'}${Math.abs(d).toLocaleString('en-GB')}</span>`;
 }
 function chart(weeks) {
   const w = weeks.slice().reverse();               // oldest first
@@ -35,9 +36,9 @@ async function load() {
     if (!weeks.length) { $('folBody').innerHTML = '<p>No weeks recorded yet – the first one is saved on Sunday at midnight.</p>'; return; }
     const latest = weeks[0], prev = weeks[1] || {};
     const tot = row => P.every(([p]) => row[p]) ? P.reduce((s, [p]) => s + row[p].followers, 0) : null;
-    const tiles = P.map(([k, t]) => `<div><b>${n(latest[k] && latest[k].followers)}</b><span>${t}${prev[k] && latest[k] ? diff(latest[k].followers, prev[k].followers) + ' this week' : ''}</span></div>`).join('')
+    const tiles = P.map(([k, t]) => `<div><b>${n(latest[k] && latest[k].followers)}</b><span>${t}${prev[k] && latest[k] && diff(latest[k].followers, prev[k].followers) ? diff(latest[k].followers, prev[k].followers) + ' this week' : ''}</span></div>`).join('')
       + `<div><b>${n(tot(latest))}</b><span>Total (X, Bluesky, Instagram)${diff(tot(latest), tot(prev))}</span></div>`
-      + `<div><b>${n(latest.youtube && latest.youtube.followers)}</b><span>YouTube subscribers${prev.youtube && latest.youtube ? diff(latest.youtube.followers, prev.youtube.followers) + ' this week' : ''}${latest.youtube && latest.youtube.views != null ? '<br>' + n(latest.youtube.views) + ' views · ' + n(latest.youtube.posts) + ' videos' : ''}</span></div>`;
+      + `<div><b>${n(latest.youtube && latest.youtube.followers)}</b><span>YouTube subscribers${prev.youtube && latest.youtube && diff(latest.youtube.followers, prev.youtube.followers) ? diff(latest.youtube.followers, prev.youtube.followers) + ' this week' : ''}${latest.youtube && latest.youtube.views != null ? '<br>' + n(latest.youtube.views) + ' views · ' + n(latest.youtube.posts) + ' videos' : ''}</span></div>`;
     const rows = weeks.map((w, i) => { const p = weeks[i + 1] || {};
       return `<tr><td>${nice(w.week)}</td>${P.map(([k]) => `<td>${n(w[k] && w[k].followers)}${w[k] && p[k] ? diff(w[k].followers, p[k].followers) : ''}</td>`).join('')}<td><b>${n(tot(w))}</b>${diff(tot(w), tot(p))}</td><td>${n(w.youtube && w.youtube.followers)}${w.youtube && p.youtube ? diff(w.youtube.followers, p.youtube.followers) : ''}</td></tr>`; }).join('');
     $('folBody').classList.remove('muted');
