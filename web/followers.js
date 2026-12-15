@@ -36,13 +36,13 @@ async function load() {
     const latest = weeks[0], prev = weeks[1] || {};
     const tot = row => P.every(([p]) => row[p]) ? P.reduce((s, [p]) => s + row[p].followers, 0) : null;
     const tiles = P.map(([k, t]) => `<div><b>${n(latest[k] && latest[k].followers)}</b><span>${t}${prev[k] && latest[k] ? diff(latest[k].followers, prev[k].followers) + ' this week' : ''}</span></div>`).join('')
-      + `<div><b>${n(latest.youtube && latest.youtube.followers)}</b><span>YouTube subscribers${prev.youtube && latest.youtube ? diff(latest.youtube.followers, prev.youtube.followers) + ' this week' : ''}${latest.youtube && latest.youtube.views != null ? '<br>' + n(latest.youtube.views) + ' views · ' + n(latest.youtube.posts) + ' videos' : ''}</span></div>`
-      + `<div><b>${n(tot(latest))}</b><span>Total (X, Bluesky, Instagram)${diff(tot(latest), tot(prev))}</span></div>`;
+      + `<div><b>${n(tot(latest))}</b><span>Total (X, Bluesky, Instagram)${diff(tot(latest), tot(prev))}</span></div>`
+      + `<div><b>${n(latest.youtube && latest.youtube.followers)}</b><span>YouTube subscribers${prev.youtube && latest.youtube ? diff(latest.youtube.followers, prev.youtube.followers) + ' this week' : ''}${latest.youtube && latest.youtube.views != null ? '<br>' + n(latest.youtube.views) + ' views · ' + n(latest.youtube.posts) + ' videos' : ''}</span></div>`;
     const rows = weeks.map((w, i) => { const p = weeks[i + 1] || {};
-      return `<tr><td>${nice(w.week)}</td>${[...P, YT].map(([k]) => `<td>${n(w[k] && w[k].followers)}${w[k] && p[k] ? diff(w[k].followers, p[k].followers) : ''}</td>`).join('')}<td><b>${n(tot(w))}</b>${diff(tot(w), tot(p))}</td></tr>`; }).join('');
+      return `<tr><td>${nice(w.week)}</td>${P.map(([k]) => `<td>${n(w[k] && w[k].followers)}${w[k] && p[k] ? diff(w[k].followers, p[k].followers) : ''}</td>`).join('')}<td><b>${n(tot(w))}</b>${diff(tot(w), tot(p))}</td><td>${n(w.youtube && w.youtube.followers)}${w.youtube && p.youtube ? diff(w.youtube.followers, p.youtube.followers) : ''}</td></tr>`; }).join('');
     $('folBody').classList.remove('muted');
     $('folBody').innerHTML = `<div class="tiles">${tiles}</div><p class="muted small">Latest: week of ${nice(latest.week)}</p>${chart(weeks)}
-      <h3>Every week</h3><table class="foltable"><thead><tr><th>Week</th><th>X</th><th>Bluesky</th><th>Instagram</th><th>YouTube</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>`;
+      <h3>Every week</h3><table class="foltable"><thead><tr><th>Week</th><th>X</th><th>Bluesky</th><th>Instagram</th><th>Total</th><th>YouTube</th></tr></thead><tbody>${rows}</tbody></table>`;
   } catch { $('folBody').textContent = 'Couldn\'t load the follower log – try again in a minute.'; }
 }
 $('folForm').addEventListener('submit', async e => {
