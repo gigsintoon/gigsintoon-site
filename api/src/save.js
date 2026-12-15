@@ -756,6 +756,55 @@ async function daysOfReleases(ids) {
   return [...new Set(t.Releases.filter(r => ids.includes(r.ReleaseId)).map(r => String(r.ReleaseMonth).padStart(2, '0') + '-' + String(r.ReleaseDay).padStart(2, '0')))];
 }
 
-module.exports = { sync, markSent, matchCovers, importFile, release, releaseDelete, releaseImages, month, status, statusOverrides, charts, fixNames, releaseFix, resetReleases,
+// Spreadsheet -> site sync (Michael, 15 Dec 2026). He keeps updating MUSIC RELEASES by hand (green when a release
+// goes on his Sonos playlist, orange/red, the E/L Slot, titles, years, chart positions). A laptop task reads the
+// sheet and sends every row here: {rows:[{month, day, band, title, year, chart, slot, colour}], dry}.
+// Rows are matched to releases by band + title (+ year/date if there's more than one). Only differences are saved.
+// colour: green | orange | red | none (none = no fill). Unmatched rows are listed, never created.
+async function sheetSync(request, context) {
+  try {
+    const b = await request.json();
+    const rows = Array.isArray(b.rows) ? b.rows.slice(0, 8000) : [];
+    const norm = s => String(s ?? '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[^a-z0-9']+/g, ' ').trim();
+    const run = t => {
+      const byBand = new Map();
+      for (const x of t.Bands) byBand.set(norm(x.Name), x);
+      const rels = new Map();
+      for (const r of t.Releases) { const k = r.BandId + '|' + norm(r.Title); (rels.get(k) || rels.set(k, []).get(k)).push(r); }
+      const changed = [], unmatched = [], now = nowIso();
+      const counts = { colour: 0, slot: 0, title: 0, year: 0, chart: 0 };
+      for (const row of rows) {
+        const band = byBand.get(norm(row.band)) || byBand.get(norm(String(row.band || '').replace(/^the\s+/i, ''))) || byBand.get(norm('The ' + row.band));
+        let list = band ? rels.get(band.BandId + '|' + norm(row.title)) : null;
+        if (list && list.length > 1) {
+          const md = `${String(row.month).padStart(2, '0')}-${String(row.day).padStart(2, '0')}`;
+          const exact = list.filter(r => d10(r.ReleaseDate).slice(5) === md && (!row.year || +d10(r.ReleaseDate).slice(0, 4) === +row.year));
+          list = exact.length ? exact : list.filter(r => d10(r.ReleaseDate).slice(5) === md);
+        }
+        if (!list || list.length !== 1) { unmatched.push(`${row.band} – ${row.title}${list && list.length > 1 ? ' (more than one match)' : ''} [${row.day}/${row.month}]`); continue; }
+        const r = list[0], diff = {};
+        const c = COLOURS[row.colour];
+        if (c && (r.Status !== c.status || !!r.OnSonosPlaylist !== c.sonos)) {
+          // a coloured row never moves a release back from Posted to Drafted/NotPosted unless the sheet says red
+          if (!(row.colour === 'none' && r.Status === 'Posted')) {
+            diff.colour = [r.Status + (r.OnSonosPlaylist ? '+Sonos' : ''), c.status + (c.sonos ? '+Sonos' : '')];
+            if (!b.dry) { r.Status = c.status; r.OnSonosPlaylist = c.sonos; } counts.colour++;
+          }
+        }
+        const slot = /^[EL]$/i.test(row.slot || '') ? row.slot.toUpperCase() : null;
+        if (slot && r.Slot !== slot) { diff.slot = [r.Slot || null, slot]; if (!b.dry) r.Slot = slot; counts.slot++; }
+        const chart = Number.isInteger(+row.chart) && +row.chart > 0 ? +row.chart : null;
+        if (chart && r.ChartPosition !== chart) { diff.chart = [r.ChartPosition || null, chart]; if (!b.dry) r.ChartPosition = chart; counts.chart++; }
+        if (Object.keys(diff).length) { if (!b.dry) r.UpdatedAt = now; changed.push({ id: r.ReleaseId, band: row.band, title: r.Title, ...diff }); }
+      }
+      return { changed, unmatched, counts };
+    };
+    const out = b.dry ? run(JSON.parse(JSON.stringify(await M.read(['Bands', 'Releases'])))) : await M.change(['Bands', 'Releases'], run, 'sheet-sync');
+    return json({ ok: true, dry: !!b.dry, rows: rows.length, updated: out.changed.length, counts: out.counts,
+                  changed: out.changed.slice(0, 300), unmatched: out.unmatched.slice(0, 300), unmatchedCount: out.unmatched.length });
+  } catch (err) { return failDetail(context, err); }
+}
+
+module.exports = { sheetSync, sync, markSent, matchCovers, importFile, release, releaseDelete, releaseImages, month, status, statusOverrides, charts, fixNames, releaseFix, resetReleases,
                    imagePathsInUse, siteInfoCounts, gig, gigImage, gigDelete, releaseLinks, deezerCandidates, deezerSave, writeupReplace,
                    contactSave, messages, bandsList, siteAdditions, todos, reportKeySave, reportKeyHash, remembering, favourites, puzzle, reportData, daysOfReleases };

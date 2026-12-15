@@ -201,3 +201,14 @@ app.http('adminBandHandles', {
     } catch (err) { return fail(context, err); }
   }
 });
+
+// POST /api/manage/sheet-sync – copy Michael's hand edits in MUSIC RELEASES (colours, Slot, chart) to the site (15 Dec 2026)
+app.http('adminSheetSync', {
+  methods: ['POST'],
+  authLevel: 'anonymous',
+  route: 'manage/sheet-sync',
+  handler: async (request, context) => {
+    if (!isOwner(request) && !isRunner(request)) return json({ error: 'Not allowed.' }, 403);
+    return S.sheetSync(request, context);
+  }
+});

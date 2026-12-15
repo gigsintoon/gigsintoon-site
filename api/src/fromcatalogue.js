@@ -24,12 +24,12 @@ function relRow(s, r, all, T) {
     Title: r.Title, ReleaseType: r.ReleaseType, ChartPosition: r.ChartPosition, ChartNote: r.ChartNote, Label: r.Label, ReleaseRegion: r.ReleaseRegion,
     WriteUp: r.WriteUp,
     Status: r.Status === 'Drafted' && dayReached(r, T) ? 'Posted' : r.Status,
-    OnSonos: r.OnSonosPlaylist, Owned: r.Owned, NeverPost: b.NeverPost,
+    OnSonos: r.OnSonosPlaylist, Slot: r.Slot || null, Owned: r.Owned, NeverPost: b.NeverPost,
     CoverUrl: firstImg(imgs),
     Images: imgs.map(i => i.PublicUrl)
   };
   if (imgs.some(i => i.Kind && i.Kind !== 'Cover')) o.ImageKinds = imgs.map(i => i.Kind || 'Cover');
-  if (!all) { delete o.Status; delete o.OnSonos; delete o.NeverPost; }
+  if (!all) { delete o.Status; delete o.OnSonos; delete o.Slot; delete o.NeverPost; }
   return o;
 }
 const venueOf = (s, g) => (g.VenueAsBilled != null ? g.VenueAsBilled : ((s.venues.get(g.VenueId) || {}).Name ?? null));
