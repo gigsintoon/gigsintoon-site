@@ -23,7 +23,8 @@ function refPlatform(host) {
   if (/instagram\.com$/.test(h)) return 'instagram';
   if (/youtube\.com$|youtu\.be$/.test(h)) return 'youtube';
   if (/facebook\.com$|fb\.me$/.test(h)) return 'facebook';
-  if (/google\.|bing\.com$|duckduckgo\.com$|yahoo\./.test(h)) return 'search';
+  if (/google\.|bing\.com$|duckduckgo\.com$|yahoo\.|baidu\.com$/.test(h)) return 'search';
+  if (/gigsintoon\.(com|net)$/.test(h)) return 'domains';   // his .com and .net addresses forward here
   return 'other';
 }
 
