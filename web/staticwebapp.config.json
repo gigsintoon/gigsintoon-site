@@ -104,6 +104,19 @@
       ]
     },
     {
+      "route": "/admin/social",
+      "rewrite": "/socialstats.html",
+      "allowedRoles": [
+        "owner"
+      ]
+    },
+    {
+      "route": "/socialstats.*",
+      "allowedRoles": [
+        "owner"
+      ]
+    },
+    {
       "route": "/admin/followers",
       "rewrite": "/followers.html",
       "allowedRoles": [
