@@ -764,6 +764,12 @@ async function daysOfReleases(ids) {
 async function sheetSync(request, context) {
   try {
     const b = await request.json();
+    // Big sheets don't fit in a helper-workflow call: the rows can be uploaded first to sync/<name>.json (private)
+    if (b.blob && /^sync\/[^/]+\.json$/i.test(b.blob)) {
+      const { BlobServiceClient } = require('@azure/storage-blob');
+      const c = BlobServiceClient.fromConnectionString(process.env.STORAGE_CONNECTION_STRING).getContainerClient('catalogue').getBlobClient(b.blob);
+      b.rows = JSON.parse((await c.downloadToBuffer()).toString('utf8'));
+    }
     const rows = Array.isArray(b.rows) ? b.rows.slice(0, 8000) : [];
     const norm = s => String(s ?? '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[^a-z0-9']+/g, ' ').trim();
     const run = t => {

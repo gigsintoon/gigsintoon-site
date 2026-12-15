@@ -397,8 +397,15 @@ app.http('adminUploadLink', {
     // Videos too (Dec 2026, for gig reels): .mp4/.mov only under "gig videos/".
     const VIDEO = { mp4: 'video/mp4', mov: 'video/quicktime' };
     const types = /^gig videos\//i.test(path || '') ? { ...CONTENT_TYPES, ...VIDEO } : CONTENT_TYPES;
-    if (!path || !types[ext]) return json({ ok: false, error: 'Give ?path= ending in .jpg, .jpeg, .png, .webp, .gif or .jfif (or .mp4/.mov under gig videos/)' }, 400);
+    if (!path || (!types[ext] && !/^sync\/[^/]+\.json$/i.test(path))) return json({ ok: false, error: 'Give ?path= ending in .jpg, .jpeg, .png, .webp, .gif or .jfif (or .mp4/.mov under gig videos/)' }, 400);
     try {
+      // Spreadsheet sync file (15 Dec 2026): sync/<name>.json goes to the PRIVATE catalogue container, not the public media one
+      if (/^sync\/[\w .-]{1,80}\.json$/i.test(path)) {
+        const blob = BlobServiceClient.fromConnectionString(process.env.STORAGE_CONNECTION_STRING).getContainerClient('catalogue').getBlockBlobClient(path);
+        const uploadUrl = await blob.generateSasUrl({ permissions: BlobSASPermissions.parse('cw'),
+          startsOn: new Date(Date.now() - 60 * 1000), expiresOn: new Date(Date.now() + 15 * 60 * 1000), contentType: 'application/json' });
+        return json({ ok: true, path, uploadUrl, contentType: 'application/json', expiresInMinutes: 15 });
+      }
       const blob = mediaContainer().getBlockBlobClient(path);
       if (!VIDEO[ext]) await dropThumbs(path);
       const uploadUrl = await blob.generateSasUrl({ permissions: BlobSASPermissions.parse('cw'),
