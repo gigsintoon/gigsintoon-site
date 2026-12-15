@@ -364,7 +364,7 @@ async function releaseFix(request, context) {
       const out = []; const now = nowIso();
       for (const f of (b.fixes || [])) {
         if (!Number.isInteger(f.id)) continue;
-        if (!(f.type || f.date || 'region' in f || 'chart' in f || f.title || 'writeUp' in f || 'label' in f)) continue;
+        if (!(f.type || f.date || 'region' in f || 'chart' in f || f.title || 'writeUp' in f || 'label' in f || 'artist' in f)) continue;
         if (f.type && !RELEASE_TYPES.includes(f.type)) throw new Error(`"${f.type}" isn't a release type`);
         const r = t.Releases.find(x => x.ReleaseId === f.id);
         if (!r) { out.push({ id: f.id, ok: false }); continue; }
@@ -377,6 +377,8 @@ async function releaseFix(request, context) {
         if (f.title) r.Title = String(f.title).trim();
         if ('writeUp' in f) r.WriteUp = f.writeUp ? String(f.writeUp) : null;
         if ('label' in f) r.Label = f.label ? String(f.label).trim().slice(0, 200) : null;
+        // the name shown instead of the band's (e.g. "Baddiel/Skinner/Lightning Seeds"); empty clears it
+        if ('artist' in f) r.ArtistDisplay = f.artist ? String(f.artist).trim().slice(0, 200) : null;
         r.UpdatedAt = now;
         if (log) logSync(t, { kind: 'release', id: r.ReleaseId, label: oldLabel, date: before.date, changes: diff(before, snap(r)) });
         out.push({ id: f.id, ok: true });
@@ -783,12 +785,15 @@ async function sheetSync(request, context) {
       for (const x of t.Bands) { const k = norm(x.Name); (byBand.get(k) || byBand.set(k, []).get(k)).push(x); }
       const rels = new Map();
       for (const r of t.Releases) { const k = r.BandId + '|' + norm(r.Title); (rels.get(k) || rels.set(k, []).get(k)).push(r); }
+      // releases shown under another name (ArtistDisplay) can be matched by that name too
+      const byShown = new Map();
+      for (const r of t.Releases) if (r.ArtistDisplay) { const k = norm(r.ArtistDisplay) + '|' + norm(r.Title); (byShown.get(k) || byShown.set(k, []).get(k)).push(r); }
       const changed = [], unmatched = [], now = nowIso();
       const counts = { colour: 0, slot: 0, title: 0, year: 0, chart: 0 }, transitions = {};
       for (const row of rows) {
         const cands = byBand.get(norm(row.band)) || [];
         let list = cands.flatMap(b => rels.get(b.BandId + '|' + norm(row.title)) || []);
-        if (!list.length) list = null;
+        if (!list.length) list = byShown.get(norm(row.band) + '|' + norm(row.title)) || null;
         if (list && list.length > 1) {
           const md = `${String(row.month).padStart(2, '0')}-${String(row.day).padStart(2, '0')}`;
           const exact = list.filter(r => d10(r.ReleaseDate).slice(5) === md && (!row.year || +d10(r.ReleaseDate).slice(0, 4) === +row.year));
