@@ -4,7 +4,7 @@
 const { app } = require('@azure/functions');
 const { json, store, isOwner, ukDay } = require('../shared-releases');
 
-const PLATFORMS = ['x', 'bluesky', 'instagram'];
+const PLATFORMS = ['x', 'bluesky', 'instagram', 'youtube'];   // YouTube added 15 Dec 2026 (subscribers; posts = videos, plus total views)
 const num = v => { const n = parseInt(String(v ?? '').replace(/[^\d]/g, ''), 10); return Number.isFinite(n) ? n : null; };
 
 // Bluesky's public API needs no sign-in, so the site can always fetch that one itself
@@ -69,7 +69,7 @@ app.http('followers', {
         for (const p of PLATFORMS) {
           const c = counts[p];
           if (!c || num(c.followers) == null) continue;
-          await store.put('followers', week, p, { Followers: num(c.followers), Following: num(c.following), Posts: num(c.posts),
+          await store.put('followers', week, p, { Followers: num(c.followers), Following: num(c.following), Posts: num(c.posts), Views: num(c.views),
             Source: String(c.source || b.source || 'manual').slice(0, 80), RecordedAt: new Date().toISOString() });
           saved.push(p);
         }
@@ -79,7 +79,7 @@ app.http('followers', {
       const weeks = new Map();
       for (const r of rows) {
         if (!weeks.has(r.pk)) weeks.set(r.pk, { week: r.pk });
-        weeks.get(r.pk)[r.rk] = { followers: r.Followers, following: r.Following, posts: r.Posts, source: r.Source, recordedAt: r.RecordedAt };
+        weeks.get(r.pk)[r.rk] = { followers: r.Followers, following: r.Following, posts: r.Posts, views: r.Views ?? null, source: r.Source, recordedAt: r.RecordedAt };
       }
       return json({ weeks: [...weeks.values()].sort((a, b) => b.week.localeCompare(a.week)) });
     } catch (err) { context.error(err); return json({ error: 'Could not load the follower log.' }, 500); }
