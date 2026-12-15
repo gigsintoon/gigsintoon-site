@@ -22,7 +22,7 @@
   <script src="/adminbar.js?v=20261209b"></script>
   <main class="wrap">
     <div class="listhead"><h1>Followers</h1></div>
-    <p class="muted help">Follower totals on X, Bluesky and Instagram, recorded every Sunday at midnight so you can see how each account is growing.</p>
+    <p class="muted help">Follower totals on X, Bluesky and Instagram, and YouTube subscribers, recorded every Sunday at midnight so you can see how each account is growing.</p>
     <div id="folBody" class="visits muted">Loading…</div>
     <details class="folAdd"><summary>Add or correct a week by hand</summary>
       <form id="folForm" class="folform">
@@ -30,10 +30,11 @@
         <label>X <input type="number" name="x" min="0" inputmode="numeric"></label>
         <label>Bluesky <input type="number" name="bluesky" min="0" inputmode="numeric"></label>
         <label>Instagram <input type="number" name="instagram" min="0" inputmode="numeric"></label>
+        <label>YouTube <input type="number" name="youtube" min="0" inputmode="numeric"></label>
         <button type="submit">Save</button> <span id="folMsg" class="muted"></span>
       </form>
     </details>
   </main>
-  <script src="/followers.js?v=202611301445"></script>
+  <script src="/followers.js?v=20261215yt"></script>
 </body>
 </html>
