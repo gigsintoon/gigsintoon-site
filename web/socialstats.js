@@ -66,7 +66,7 @@ async function load() {
 
     const top = latest.top && latest.top.length ? `<h3>Best posts that week</h3><ol class="small">${latest.top.map(t => `<li><b style="color:${COL[t.platform] || '#ccc'}">${esc((P.find(p => p[0] === t.platform) || [, t.platform])[1])}</b> – ${t.link ? `<a href="${esc(t.link)}" target="_blank" rel="noopener">${esc(t.text)}</a>` : esc(t.text)} <span class="muted">(${[t.reactions != null ? n(t.reactions) + ' likes' : '', t.views != null ? n(t.views) + ' views' : '', t.impressions != null ? n(t.impressions) + ' impressions' : ''].filter(Boolean).join(', ')})</span></li>`).join('')}</ol>` : '';
 
-    const arrivals = latest.site && latest.site.arrivals ? Object.entries(latest.site.arrivals).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc({ x: 'X', bluesky: 'Bluesky', instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook', search: 'Search engines', other: 'Other sites' }[k] || k)} ${n(v)}`).join(' · ') : '';
+    const arrivals = latest.site && latest.site.arrivals ? Object.entries(latest.site.arrivals).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc({ x: 'X', bluesky: 'Bluesky', instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook', search: 'Search engines', domains: 'gigsintoon.com/.net', other: 'Other sites' }[k] || k)} ${n(v)}`).join(' · ') : '';
 
     $('ssBody').classList.remove('muted');
     $('ssBody').innerHTML = `<div class="tiles">${tiles}</div><p class="muted small">Latest: ${esc(range(latest.week))}${arrivals ? ` · Site visits from other sites: ${arrivals}` : ''}</p>
