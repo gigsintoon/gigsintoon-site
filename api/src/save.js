@@ -778,7 +778,7 @@ async function sheetSync(request, context) {
       const rels = new Map();
       for (const r of t.Releases) { const k = r.BandId + '|' + norm(r.Title); (rels.get(k) || rels.set(k, []).get(k)).push(r); }
       const changed = [], unmatched = [], now = nowIso();
-      const counts = { colour: 0, slot: 0, title: 0, year: 0, chart: 0 };
+      const counts = { colour: 0, slot: 0, title: 0, year: 0, chart: 0 }, transitions = {};
       for (const row of rows) {
         const band = byBand.get(norm(row.band)) || byBand.get(norm(String(row.band || '').replace(/^the\s+/i, ''))) || byBand.get(norm('The ' + row.band));
         let list = band ? rels.get(band.BandId + '|' + norm(row.title)) : null;
@@ -790,9 +790,15 @@ async function sheetSync(request, context) {
         if (!list || list.length !== 1) { unmatched.push(`${row.band} – ${row.title}${list && list.length > 1 ? ' (more than one match)' : ''} [${row.day}/${row.month}]`); continue; }
         const r = list[0], diff = {};
         const c = COLOURS[row.colour];
-        if (c && (r.Status !== c.status || !!r.OnSonosPlaylist !== c.sonos)) {
-          // a coloured row never moves a release back from Posted to Drafted/NotPosted unless the sheet says red
-          if (!(row.colour === 'none' && r.Status === 'Posted')) {
+        // The sheet only moves a release forward (not posted -> drafted -> posted, adding Sonos), or to/from red.
+        // It never moves one back: the site often knows a post went out before the sheet is coloured.
+        const RANK = { NotPosted: 0, Drafted: 1, Posted: 2 };
+        const forward = c && (row.colour === 'red' || r.Status === 'DoNotPost' ||
+          (RANK[c.status] > RANK[r.Status]) || (c.status === r.Status && c.sonos && !r.OnSonosPlaylist));
+        if (c && forward && (r.Status !== c.status || !!r.OnSonosPlaylist !== c.sonos)) {
+          const tr = `${r.Status}${r.OnSonosPlaylist ? '+Sonos' : ''} -> ${c.status}${c.sonos ? '+Sonos' : ''}`;
+          transitions[tr] = (transitions[tr] || 0) + 1;
+          {
             diff.colour = [r.Status + (r.OnSonosPlaylist ? '+Sonos' : ''), c.status + (c.sonos ? '+Sonos' : '')];
             if (!b.dry) { r.Status = c.status; r.OnSonosPlaylist = c.sonos; } counts.colour++;
           }
@@ -803,10 +809,10 @@ async function sheetSync(request, context) {
         if (chart && r.ChartPosition !== chart) { diff.chart = [r.ChartPosition || null, chart]; if (!b.dry) r.ChartPosition = chart; counts.chart++; }
         if (Object.keys(diff).length) { if (!b.dry) r.UpdatedAt = now; changed.push({ id: r.ReleaseId, band: row.band, title: r.Title, ...diff }); }
       }
-      return { changed, unmatched, counts };
+      return { changed, unmatched, counts, transitions };
     };
     const out = b.dry ? run(JSON.parse(JSON.stringify(await M.read(['Bands', 'Releases'])))) : await M.change(['Bands', 'Releases'], run, 'sheet-sync');
-    return json({ ok: true, dry: !!b.dry, rows: rows.length, updated: out.changed.length, counts: out.counts,
+    return json({ ok: true, dry: !!b.dry, rows: rows.length, updated: out.changed.length, counts: out.counts, transitions: out.transitions,
                   changed: out.changed.slice(0, 300), unmatched: out.unmatched.slice(0, 300), unmatchedCount: out.unmatched.length });
   } catch (err) { return failDetail(context, err); }
 }
