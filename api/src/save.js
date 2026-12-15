@@ -302,6 +302,8 @@ async function fixNames(request, context) {
         if (!old) bands.push(`${from} → ${to}: not found`);
         else if (!nu || nu === old) { old.Name = to; old.UpdatedAt = now; bands.push(`${from} → ${to}: renamed`); }
         else {
+          // keep any handles the old record had that the new one lacks
+          for (const f of ['XHandle', 'InstagramHandle', 'BlueskyHandle', 'Hashtag']) if (!nu[f] && old[f]) nu[f] = old[f];
           t.Releases.forEach(r => { if (r.BandId === old.BandId) r.BandId = nu.BandId; });
           t.GigBands.forEach(g => { if (g.BandId === old.BandId && !t.GigBands.some(x => x.GigId === g.GigId && x.BandId === nu.BandId)) g.BandId = nu.BandId; });
           t.GigBands = t.GigBands.filter(g => g.BandId !== old.BandId);
@@ -776,15 +778,17 @@ async function sheetSync(request, context) {
     const norm = s => String(s ?? '').toLowerCase().replace(/\((cd|single|vinyl|7"?|12"?|cd\d|digital|remastered)\)/g, ' ')
       .replace(/&/g, ' and ').replace(/[’‘`']/g, '').replace(/[^a-z0-9]+/g, ' ').replace(/^the /, '').replace(/ ep$/, '').trim();
     const run = t => {
+      // several band records can share a loose name ("The Divine Comedy" / "Divine Comedy"): keep them all
       const byBand = new Map();
-      for (const x of t.Bands) byBand.set(norm(x.Name), x);
+      for (const x of t.Bands) { const k = norm(x.Name); (byBand.get(k) || byBand.set(k, []).get(k)).push(x); }
       const rels = new Map();
       for (const r of t.Releases) { const k = r.BandId + '|' + norm(r.Title); (rels.get(k) || rels.set(k, []).get(k)).push(r); }
       const changed = [], unmatched = [], now = nowIso();
       const counts = { colour: 0, slot: 0, title: 0, year: 0, chart: 0 }, transitions = {};
       for (const row of rows) {
-        const band = byBand.get(norm(row.band)) || byBand.get(norm(String(row.band || '').replace(/^the\s+/i, ''))) || byBand.get(norm('The ' + row.band));
-        let list = band ? rels.get(band.BandId + '|' + norm(row.title)) : null;
+        const cands = byBand.get(norm(row.band)) || [];
+        let list = cands.flatMap(b => rels.get(b.BandId + '|' + norm(row.title)) || []);
+        if (!list.length) list = null;
         if (list && list.length > 1) {
           const md = `${String(row.month).padStart(2, '0')}-${String(row.day).padStart(2, '0')}`;
           const exact = list.filter(r => d10(r.ReleaseDate).slice(5) === md && (!row.year || +d10(r.ReleaseDate).slice(0, 4) === +row.year));
