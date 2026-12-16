@@ -56,9 +56,9 @@ function youtubeTable(weeks, ytGain) {
   const body = rows.map((w, i) => { const p = rows[i + 1] || {}; const y = w.youtube || {}, py = p.youtube || {}; const t = w.ytWeek && w.ytWeek.top;
     const nv = w.ytWeek && w.ytWeek.newVideos && w.ytWeek.newVideos.length;
     return `<tr><td>${short(w.week)}</td><td>${n(y.subscribers)}${diff(y.subscribers, py.subscribers)}</td><td>${n(y.views)}</td><td>${n(ytGain(w, 'views'))}</td><td>${n(y.videos)}${nv ? ` <span class="up">+${nv} new</span>` : ''}</td>
-      <td class="bestcell">${t ? `<a href="https://youtu.be/${esc(t.id)}" target="_blank" rel="noopener">${esc(t.title)}</a><br><span class="muted small">+${n(t.gained)} views this week · ${n(t.views)} in all</span>` : (w.ytWeek && !w.ytWeek.compared ? '<span class="muted small">Starts from the next weekly reading</span>' : '–')}</td></tr>`; }).join('');
+      <td class="bestcell">${t ? `<ol style="margin:0;padding-left:18px">${(w.ytWeek.top5 && w.ytWeek.top5.length ? w.ytWeek.top5 : [t]).map(v => `<li><a href="https://youtu.be/${esc(v.id)}" target="_blank" rel="noopener">${esc(v.title)}</a> <span class="muted small">+${n(v.gained)} (${n(v.views)} in all)</span></li>`).join('')}</ol>` : (w.ytWeek && !w.ytWeek.compared ? '<span class="muted small">Starts from the next weekly reading</span>' : '–')}</td></tr>`; }).join('');
   const mv = (rows.find(w => w.ytWeek && w.ytWeek.mostViewed && w.ytWeek.mostViewed.length) || {}).ytWeek;
-  return `<h3 style="color:${COL.youtube}">YouTube</h3><div style="overflow-x:auto"><table class="foltable"><thead><tr><th>Week ending</th><th>Subscribers</th><th>Total views</th><th>Views gained</th><th>Videos</th><th>Most watched that week</th></tr></thead><tbody>${body}</tbody></table></div>
+  return `<h3 style="color:${COL.youtube}">YouTube</h3><div style="overflow-x:auto"><table class="foltable"><thead><tr><th>Week ending</th><th>Subscribers</th><th>Total views</th><th>Views gained</th><th>Videos</th><th>Top 5 videos that week</th></tr></thead><tbody>${body}</tbody></table></div>
     ${mv ? `<p class="small muted" style="margin-top:8px">Most viewed videos of all time: ${mv.mostViewed.map(v => `<a href="https://youtu.be/${esc(v.id)}" target="_blank" rel="noopener">${esc(v.title)}</a> (${n(v.views)})`).join(' · ')}</p>` : ''}`;
 }
 
