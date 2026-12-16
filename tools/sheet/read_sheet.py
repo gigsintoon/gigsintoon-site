@@ -36,7 +36,7 @@ def main(src, out):
             chart = r[5].value if len(r) > 5 else None
             rows.append({'month': m, 'day': day, 'band': str(band).strip(), 'title': str(title).strip(), 'year': year,
                          'chart': chart if isinstance(chart, int) else None, 'slot': (r[1].value or '').strip() if isinstance(r[1].value, str) else None,
-                         'colour': col})
+                         'colour': col, 'order': r[0].row})
     json.dump(rows, open(out, 'w'))
     print(len(rows), 'rows;', other, 'rows with an unknown colour left out')
 

@@ -68,3 +68,5 @@ table.rel{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:40px}
 .bestcell{min-width:220px;max-width:320px;font-size:13px}
 
 .tiles a.sstile{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:4px;text-decoration:none;color:inherit;transition:border-color .15s,transform .15s}.tiles a.sstile:hover{border-color:var(--accent);transform:translateY(-2px)}.tiles a.sstile .ssicon{position:absolute;top:14px;right:14px;width:26px;height:26px}.ssicon{width:22px;height:22px;vertical-align:-4px}.ssh{scroll-margin-top:80px}
+
+.slottag{display:inline-block;margin-left:6px;padding:0 5px;border:1px solid currentColor;border-radius:4px;font-size:11px;line-height:16px;opacity:.6}

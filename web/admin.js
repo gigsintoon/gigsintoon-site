@@ -70,7 +70,7 @@ function render() {
       <td>${dayCell}</td>
       <td>${esc(r.Band)}${r.Changed ? '<span class="changed" title="Changed here – not in the spreadsheet yet"></span>' : ''}</td>
       <td>${esc(r.Title)}</td>
-      <td>${r.ReleaseYear}</td>
+      <td>${r.ReleaseYear}${r.Slot ? ` <span class="slottag" title="${r.Slot === 'E' ? 'Early morning post' : 'Lunchtime/afternoon post'}">${r.Slot}</span>` : ''}</td>
       <td>${esc(chart)}</td>
       <td class="notes">${esc(r.TagNotes || '')}</td>
       <td class="has">${r.ImageCount ? '🖼' : '<span class="miss" title="No cover">✕</span>'} ${r.HasWriteUp ? '✎' : '<span class="miss" title="No write-up">✕</span>'}</td>

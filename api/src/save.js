@@ -157,6 +157,7 @@ async function releaseImages(request, context) {
 
 const COLOURS = { none: { status: 'NotPosted', sonos: false }, orange: { status: 'Drafted', sonos: false },
                   green: { status: 'Posted', sonos: true }, red: { status: 'DoNotPost', sonos: false } };
+const slotRank = s => s === 'E' ? 0 : s === 'L' ? 1 : 2;
 async function month(request, context) {
   const m = parseInt(request.query.get('m'), 10);
   if (!(m >= 1 && m <= 12)) return json({ error: 'Give ?m=1..12' }, 400);
@@ -167,9 +168,12 @@ async function month(request, context) {
     const changed = new Set(t.StatusOverrides.map(o => o.ReleaseId));
     const rows = t.Releases.filter(r => r.ReleaseMonth === m).map(r => ({
       ReleaseId: r.ReleaseId, ReleaseDay: r.ReleaseDay, ReleaseYear: r.ReleaseYear, Band: (bands.get(r.BandId) || {}).Name, Title: r.Title, ReleaseType: r.ReleaseType,
-      ChartPosition: r.ChartPosition, ChartNote: r.ChartNote, TagNotes: r.TagNotes, Status: r.Status, OnSonos: r.OnSonosPlaylist,
+      ChartPosition: r.ChartPosition, ChartNote: r.ChartNote, TagNotes: r.TagNotes, Status: r.Status, OnSonos: r.OnSonosPlaylist, Slot: r.Slot || null, SheetOrder: r.SheetOrder ?? null,
       HasWriteUp: r.WriteUp == null || r.WriteUp === '' ? 0 : 1, ImageCount: imgs.get(r.ReleaseId) || 0, Changed: changed.has(r.ReleaseId) }))
-      .sort((a, b) => a.ReleaseDay - b.ReleaseDay || a.ReleaseYear - b.ReleaseYear || M.coll.compare(a.Band || '', b.Band || ''));
+      // Same order as the spreadsheet (16 Dec 2026): each day's E rows first, then L, then any without a slot; within those, the sheet's own row order
+      .sort((a, b) => a.ReleaseDay - b.ReleaseDay || slotRank(a.Slot) - slotRank(b.Slot)
+        || (a.SheetOrder != null && b.SheetOrder != null ? a.SheetOrder - b.SheetOrder : (a.SheetOrder == null) - (b.SheetOrder == null))
+        || a.ReleaseYear - b.ReleaseYear || M.coll.compare(a.Band || '', b.Band || ''));
     return json({ month: m, rows });
   } catch (err) { return failDetail(context, err); }
 }
@@ -817,6 +821,8 @@ async function sheetSync(request, context) {
         }
         const slot = /^[EL]$/i.test(row.slot || '') ? row.slot.toUpperCase() : null;
         if (slot && r.Slot !== slot) { diff.slot = [r.Slot || null, slot]; if (!b.dry) r.Slot = slot; counts.slot++; }
+        // the row's place in the spreadsheet, so the admin release list can show each day in the same order (16 Dec 2026)
+        if (Number.isInteger(row.order) && !b.dry) r.SheetOrder = row.order;
         const chart = Number.isInteger(+row.chart) && +row.chart > 0 ? +row.chart : null;
         if (chart && r.ChartPosition !== chart) { diff.chart = [r.ChartPosition || null, chart]; if (!b.dry) r.ChartPosition = chart; counts.chart++; }
         if (Object.keys(diff).length) { if (!b.dry) r.UpdatedAt = now; changed.push({ id: r.ReleaseId, band: row.band, title: r.Title, ...diff }); }
