@@ -32,14 +32,28 @@ function lineChart(weeks, series, title) {
   return `<h3>${esc(title)}</h3><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px">${ticks}${lines}${labels}</svg><p class="small">${key}</p>`;
 }
 
+// Most popular post of the week on each platform (16 Dec 2026): picked by likes + comments + reposts/shares/saves, then views
+const STAT = [['reactions', 'likes'], ['comments', 'comments'], ['reposts', 'reposts'], ['shares', 'shares'], ['saves', 'saves'], ['impressions', 'impressions'], ['views', 'views'], ['reach', 'reached'], ['clicks', 'clicks']];
+const statLine = t => STAT.filter(([k]) => t[k] != null).map(([k, l]) => `<span><b>${n(t[k])}</b> ${l}</span>`).join('');
+const when = at => at ? new Date(at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+function bestCards(w) {
+  if (!w || !w.best) return '';
+  const cards = P.filter(([k]) => w.best[k]).map(([k, t]) => { const b = w.best[k];
+    return `<div class="bestcard" style="border-color:${COL[k]}">${b.image ? `<img src="${esc(b.image)}" alt="" loading="lazy">` : ''}<div><div class="bp" style="color:${COL[k]}">${t} · ${esc(when(b.at))}</div>
+      <p>${esc(b.text).replace(/\n+/g, ' ').slice(0, 200)}${b.text && b.text.length > 200 ? '…' : ''}</p><div class="bstats">${statLine(b)}</div>${b.link ? `<a href="${esc(b.link)}" target="_blank" rel="noopener">Open the post ↗</a>` : ''}</div></div>`; }).join('');
+  return `<h3>Most popular posts · ${esc(range(w.week))}</h3><div class="bestgrid">${cards}</div>`;
+}
+const bestCell = (w, k) => { const b = w.best && w.best[k]; if (!b) return '<td>–</td>';
+  return `<td class="bestcell">${b.link ? `<a href="${esc(b.link)}" target="_blank" rel="noopener">` : ''}${esc(b.text.replace(/\n+/g, ' ').slice(0, 60))}…${b.link ? '</a>' : ''}<br><span class="muted small">${STAT.filter(([x]) => b[x] != null && ['reactions', 'comments', 'reposts', 'shares', 'impressions', 'views'].includes(x)).map(([x, l]) => n(b[x]) + ' ' + l).join(' · ')}</span></td>`; };
+
 function platformTable(weeks, k, t) {
   const rows = weeks.filter(w => w[k]);
   if (!rows.length) return '';
   const cols = [['posts', 'Posts'], ['reactions', 'Likes'], ['comments', 'Comments'], ['reposts', 'Reposts'], ['shares', 'Shares'], ['saves', 'Saves'],
     ['impressions', 'Impressions'], ['views', 'Views'], ['reach', 'Reach'], ['clicks', 'Clicks'], ['engagementRate', 'Eng. %'], ['watchMinutes', 'Watch mins']]
     .filter(([c]) => rows.some(w => w[k][c] != null));
-  const body = rows.map(w => `<tr><td>${short(w.week)}</td>${cols.map(([c]) => `<td>${n(w[k][c])}</td>`).join('')}<td>${n(w.site && w.site.arrivals && w.site.arrivals[k])}</td></tr>`).join('');
-  return `<h3 style="color:${COL[k]}">${esc(t)}</h3><div style="overflow-x:auto"><table class="foltable"><thead><tr><th>Week ending</th>${cols.map(([, h]) => `<th>${h}</th>`).join('')}<th title="Visits to the site that came from ${esc(t)}">Site visits from ${esc(t)}</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  const body = rows.map(w => `<tr><td>${short(w.week)}</td>${cols.map(([c]) => `<td>${n(w[k][c])}</td>`).join('')}<td>${n(w.site && w.site.arrivals && w.site.arrivals[k])}</td>${bestCell(w, k)}</tr>`).join('');
+  return `<h3 style="color:${COL[k]}">${esc(t)}</h3><div style="overflow-x:auto"><table class="foltable"><thead><tr><th>Week ending</th>${cols.map(([, h]) => `<th>${h}</th>`).join('')}<th title="Visits to the site that came from ${esc(t)}">Site visits from ${esc(t)}</th><th>Most popular post</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
 async function load() {
@@ -70,6 +84,7 @@ async function load() {
 
     $('ssBody').classList.remove('muted');
     $('ssBody').innerHTML = `<div class="tiles">${tiles}</div><p class="muted small">Latest: ${esc(range(latest.week))}${arrivals ? ` · Site visits from other sites: ${arrivals}` : ''}</p>
+      ${bestCards(withPosts.find(w => w.best))}
       ${top}
       ${lineChart(withPosts, P.map(([k, t]) => ({ name: t, col: COL[k], val: w => w[k] ? w[k].posts : null })), 'Posts each week')}
       ${lineChart(withPosts, P.map(([k, t]) => ({ name: t, col: COL[k], val: w => likes(w[k]) })), 'Likes each week')}
