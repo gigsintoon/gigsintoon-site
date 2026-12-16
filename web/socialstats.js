@@ -41,10 +41,26 @@ function bestCards(w) {
   const cards = P.filter(([k]) => w.best[k]).map(([k, t]) => { const b = w.best[k];
     return `<div class="bestcard" style="border-color:${COL[k]}">${b.image ? `<img src="${esc(b.image)}" alt="" loading="lazy">` : ''}<div><div class="bp" style="color:${COL[k]}">${t} · ${esc(when(b.at))}</div>
       <p>${esc(b.text).replace(/\n+/g, ' ').slice(0, 200)}${b.text && b.text.length > 200 ? '…' : ''}</p><div class="bstats">${statLine(b)}</div>${b.link ? `<a href="${esc(b.link)}" target="_blank" rel="noopener">Open the post ↗</a>` : ''}</div></div>`; }).join('');
-  return `<h3>Most popular posts · ${esc(range(w.week))}</h3><div class="bestgrid">${cards}</div>`;
+  const yt = w.ytWeek && w.ytWeek.top;
+  const ytCard = yt ? `<div class="bestcard" style="border-color:${COL.youtube}"><img src="https://i.ytimg.com/vi/${esc(yt.id)}/mqdefault.jpg" alt="" loading="lazy"><div><div class="bp" style="color:${COL.youtube}">YouTube · most watched this week</div>
+      <p>${esc(yt.title)}</p><div class="bstats"><span><b>+${n(yt.gained)}</b> views this week</span><span><b>${n(yt.views)}</b> views in all</span></div><a href="https://youtu.be/${esc(yt.id)}" target="_blank" rel="noopener">Watch on YouTube ↗</a></div></div>` : '';
+  return `<h3>Most popular posts · ${esc(range(w.week))}</h3><div class="bestgrid">${cards}${ytCard}</div>`;
 }
 const bestCell = (w, k) => { const b = w.best && w.best[k]; if (!b) return '<td>–</td>';
   return `<td class="bestcell">${b.link ? `<a href="${esc(b.link)}" target="_blank" rel="noopener">` : ''}${esc(b.text.replace(/\n+/g, ' ').slice(0, 60))}…${b.link ? '</a>' : ''}<br><span class="muted small">${STAT.filter(([x]) => b[x] != null && ['reactions', 'comments', 'reposts', 'shares', 'impressions', 'views'].includes(x)).map(([x, l]) => n(b[x]) + ' ' + l).join(' · ')}</span></td>`; };
+
+// YouTube week by week (16 Dec 2026): subscribers, views, videos, and the most watched video of the week
+function youtubeTable(weeks, ytGain) {
+  const rows = weeks.filter(w => w.youtube || w.ytWeek);
+  if (!rows.length) return '';
+  const body = rows.map((w, i) => { const p = rows[i + 1] || {}; const y = w.youtube || {}, py = p.youtube || {}; const t = w.ytWeek && w.ytWeek.top;
+    const nv = w.ytWeek && w.ytWeek.newVideos && w.ytWeek.newVideos.length;
+    return `<tr><td>${short(w.week)}</td><td>${n(y.subscribers)}${diff(y.subscribers, py.subscribers)}</td><td>${n(y.views)}</td><td>${n(ytGain(w, 'views'))}</td><td>${n(y.videos)}${nv ? ` <span class="up">+${nv} new</span>` : ''}</td>
+      <td class="bestcell">${t ? `<a href="https://youtu.be/${esc(t.id)}" target="_blank" rel="noopener">${esc(t.title)}</a><br><span class="muted small">+${n(t.gained)} views this week · ${n(t.views)} in all</span>` : (w.ytWeek && !w.ytWeek.compared ? '<span class="muted small">Starts from the next weekly reading</span>' : '–')}</td></tr>`; }).join('');
+  const mv = (rows.find(w => w.ytWeek && w.ytWeek.mostViewed && w.ytWeek.mostViewed.length) || {}).ytWeek;
+  return `<h3 style="color:${COL.youtube}">YouTube</h3><div style="overflow-x:auto"><table class="foltable"><thead><tr><th>Week ending</th><th>Subscribers</th><th>Total views</th><th>Views gained</th><th>Videos</th><th>Most watched that week</th></tr></thead><tbody>${body}</tbody></table></div>
+    ${mv ? `<p class="small muted" style="margin-top:8px">Most viewed videos of all time: ${mv.mostViewed.map(v => `<a href="https://youtu.be/${esc(v.id)}" target="_blank" rel="noopener">${esc(v.title)}</a> (${n(v.views)})`).join(' · ')}</p>` : ''}`;
+}
 
 function platformTable(weeks, k, t) {
   const rows = weeks.filter(w => w[k]);
@@ -91,7 +107,8 @@ async function load() {
       ${lineChart(withPosts, [{ name: 'X impressions', col: COL.x, val: w => seen('x', w.x) }, { name: 'Instagram views', col: COL.instagram, val: w => seen('instagram', w.instagram) }], 'Views each week')}
       ${lineChart(withPosts, [{ name: 'Site visits', col: COL.site, val: w => w.site ? w.site.visits : null }, { name: 'YouTube views gained', col: COL.youtube, val: w => ytGain(w, 'views') }], 'Site visits and YouTube views')}
       <h3>Every week</h3><div style="overflow-x:auto"><table class="foltable"><thead><tr><th>Week</th><th>Posts (all)</th><th>Likes (all)</th><th>X impressions</th><th>Instagram views</th><th>Site visits</th><th>YouTube views gained</th></tr></thead><tbody>${summary}</tbody></table></div>
-      ${P.map(([k, t]) => platformTable(withPosts, k, t)).join('')}`;
+      ${P.map(([k, t]) => platformTable(withPosts, k, t)).join('')}
+      ${youtubeTable(weeks, ytGain)}`;
   } catch { $('ssBody').textContent = 'Couldn\'t load the social stats – try again in a minute.'; }
 }
 load();
