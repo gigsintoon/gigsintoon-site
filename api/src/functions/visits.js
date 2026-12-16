@@ -116,7 +116,7 @@ app.http('visits', {
     const days = yesterday ? 1 : Math.min(365, Math.max(1, parseInt(request.query.get('days'), 10) || 30));
     const day = yesterday ? dayBefore(ukDay()) : ukDay();   // the single day shown by the Today / Yesterday filters
     try {
-      const { byDay, pages, refs, places, last7, clicks } = await visitData(days, 20, yesterday ? day : null);
+      const { byDay, pages, refs, places, last7, clicks, hours } = await visitData(days, 20, yesterday ? day : null);
       // Name the band / gig / day behind short page addresses, e.g. /band/710 (AFI) – Dec 2026
       try {
         const s = await require('../catalogue').load();
@@ -156,7 +156,7 @@ app.http('visits', {
       try { reacts = await reactLog(yesterday ? [day] : lastDays(days)); } catch (e) { context.warn('reacts: ' + e.message); }
       let errors = [];
       try { errors = await errorLog(yesterday ? [day] : lastDays(days)); } catch (e) { context.warn('errors: ' + e.message); }
-      return json({ days: yesterday ? 'yesterday' : days, day, byDay, pages, refs, places, last7, clicks, guess, surprises, reacts, errors });
+      return json({ days: yesterday ? 'yesterday' : days, day, byDay, pages, refs, places, last7, clicks, hours, guess, surprises, reacts, errors });
     } catch (err) {
       return fail(context, err);
     }
