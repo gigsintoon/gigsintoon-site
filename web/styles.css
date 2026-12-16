@@ -48,9 +48,16 @@ input[type=date]{background:var(--panel);color:var(--text);border:1px solid var(
 /* Hover (and keyboard focus): gold like "toon", and bold without the menu shifting (faux bold via text-shadow) */
 .nav a:hover,.nav a:focus-visible{color:var(--accent);text-shadow:.35px 0 0 currentColor,-.35px 0 0 currentColor}
 .adminbar{background:var(--accent);color:#16130a;font-size:14px;box-shadow:0 1px 0 rgba(0,0,0,.4)}
-.adminbar .wrap{display:flex;gap:6px 14px;align-items:center;min-height:40px;flex-wrap:wrap}
+.adminbar .wrap{display:flex;gap:6px 12px;align-items:center;min-height:44px;flex-wrap:wrap}
 .adminbar .abt{font-weight:800;text-transform:uppercase;letter-spacing:.08em;font-size:12px;opacity:.75;margin-right:4px}
-.adminbar .anav{display:flex;gap:4px;flex-wrap:wrap}
+.adminbar .anav{display:flex;gap:2px;flex-wrap:wrap;align-items:center}
+.adminbar .amenu{position:relative}
+.adminbar .amenu summary{list-style:none;cursor:pointer;font-weight:600;padding:5px 10px;border-radius:7px;user-select:none}
+.adminbar .amenu summary::-webkit-details-marker{display:none}
+.adminbar .amenu summary:hover{background:rgba(0,0,0,.12)}
+.adminbar .amenu summary.on,.adminbar .amenu[open] summary{background:#16130a;color:var(--accent)}
+.adminbar .amenu-list{position:absolute;top:calc(100% + 4px);left:0;z-index:60;min-width:160px;background:var(--accent);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.45);padding:4px;display:flex;flex-direction:column}
+.adminbar .amenu-list a{white-space:nowrap}
 .adminbar a{color:#16130a;text-decoration:none;font-weight:600;padding:5px 10px;border-radius:7px}
 .adminbar a:hover{background:rgba(0,0,0,.12)}
 .adminbar a.on{background:#16130a;color:var(--accent)}
@@ -361,7 +368,7 @@ ol.loved .ltext .artist{font-weight:700}
 body.noscroll{overflow:hidden}
 
 /* Admin search (in the gold bar) */
-.adminbar .afind{position:relative;flex:1;min-width:200px;max-width:340px;margin-left:auto}
+.adminbar .afind{position:relative;flex:1;min-width:180px;max-width:280px;margin-left:auto}
 .adminbar .afind input{width:100%;box-sizing:border-box;padding:5px 10px;border-radius:7px;border:1px solid rgba(0,0,0,.45);background:rgba(255,255,255,.55);color:#16130a;font-size:14px}
 .adminbar .afind input::placeholder{color:#3d3420}
 .adminbar .afind + .signout{margin-left:0}

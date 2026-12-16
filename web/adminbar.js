@@ -1,13 +1,17 @@
 // The gold admin bar, the same on every admin page (and on the main site when signed in as owner).
 (function () {
+  // Tidied 16 Dec 2026: the three stats pages sit under one "Stats" menu so the bar fits on one line
   const LINKS = [
-    ['Release list', '/admin'], ['Add release', '/admin/add'], ['Messages', '/admin/messages'],
-    ['Gig tonight', '/admin/tonight'], ['To do', '/admin/todo'], ['Visitors', '/admin/visitors'], ['Followers', '/admin/followers'], ['Social stats', '/admin/social'], ['Settings', '/admin/settings']
+    ['Release list', '/admin'], ['Add release', '/admin/add'], ['Gig tonight', '/admin/tonight'], ['Messages', '/admin/messages'], ['To do', '/admin/todo'],
+    ['Stats', [['Visitors', '/admin/visitors'], ['Followers', '/admin/followers'], ['Social stats', '/admin/social']]], ['Settings', '/admin/settings']
   ];
   const here = location.pathname.replace(/\.html$/, '').replace(/^\/(add|messages|todo|visitors|settings)$/, '/admin/$1').replace(/\/$/, '') || '/';
   window.adminBarHtml = function (extra = '') {
-    return `<div class="wrap"><span class="abt">Admin</span><nav class="anav">${LINKS.map(([t, h]) =>
-      `<a href="${h}"${here === h ? ' class="on" aria-current="page"' : ''}>${t}</a>`).join('')}</nav>${extra}
+    const link = ([t, h]) => `<a href="${h}"${here === h ? ' class="on" aria-current="page"' : ''}>${t}</a>`;
+    const item = ([t, h]) => Array.isArray(h)
+      ? `<details class="amenu"><summary${h.some(x => x[1] === here) ? ' class="on"' : ''}>${t} ▾</summary><div class="amenu-list">${h.map(link).join('')}</div></details>`
+      : link([t, h]);
+    return `<div class="wrap"><span class="abt">Admin</span><nav class="anav">${LINKS.map(item).join('')}</nav>${extra}
       <form class="afind" role="search" autocomplete="off"><input type="search" placeholder="Find a band, release or gig…" aria-label="Find a band, release or gig"><div class="afres" hidden></div></form>
       <a class="signout" href="/logout">Sign out</a></div>`;
   };
@@ -52,7 +56,8 @@
   }, true);
   document.addEventListener('submit', e => { const f = e.target.closest('.afind'); if (!f) return; e.preventDefault(); const a = f.querySelector('.afres a'); if (a) location.href = a.href; });
   document.addEventListener('click', e => { if (!e.target.closest('.afind')) document.querySelectorAll('.afres').forEach(b => b.hidden = true); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.afres').forEach(b => b.hidden = true); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { document.querySelectorAll('.afres').forEach(b => b.hidden = true); document.querySelectorAll('.amenu[open]').forEach(d => d.open = false); } });
+  document.addEventListener('click', e => { document.querySelectorAll('.amenu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
   // Unread messages: "Messages (2)" in red
   window.updateUnread = async function () {
     try {
