@@ -46,6 +46,24 @@ async function instagramCounts() {
   throw new Error(errs.join('; '));
 }
 
+// YouTube Data API v3 (16 Dec 2026): Michael added YOUTUBE_API_KEY to the site's settings, so the channel totals and
+// every video's exact views, likes and comments can be read without the laptop browser.
+async function youtubeData() {
+  const key = process.env.YOUTUBE_API_KEY; if (!key) throw new Error('YOUTUBE_API_KEY is not set');
+  const yt = async (path) => { const r = await fetch('https://www.googleapis.com/youtube/v3/' + path + '&key=' + encodeURIComponent(key), { signal: AbortSignal.timeout(20000) });
+    const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error('YouTube API ' + r.status + ': ' + ((d.error && d.error.message) || '')); return d; };
+  const ch = await yt('channels?part=statistics,contentDetails&forHandle=%40michaelboyle3064');
+  const c = ch.items && ch.items[0]; if (!c) throw new Error('channel not found');
+  const st = c.statistics || {}, uploads = c.contentDetails.relatedPlaylists.uploads;
+  const ids = []; let page = '';
+  for (let i = 0; i < 20; i++) { const d = await yt(`playlistItems?part=contentDetails&maxResults=50&playlistId=${uploads}${page ? '&pageToken=' + page : ''}`);
+    for (const it of d.items || []) ids.push(it.contentDetails.videoId); if (!d.nextPageToken) break; page = d.nextPageToken; }
+  const videos = [];
+  for (let i = 0; i < ids.length; i += 50) { const d = await yt('videos?part=snippet,statistics&id=' + ids.slice(i, i + 50).join(','));
+    for (const v of d.items || []) videos.push({ id: v.id, title: v.snippet.title, views: num(v.statistics.viewCount) ?? 0, likes: num(v.statistics.likeCount), comments: num(v.statistics.commentCount), published: v.snippet.publishedAt }); }
+  return { counts: { followers: num(st.subscriberCount), posts: num(st.videoCount), views: num(st.viewCount), source: 'YouTube Data API' }, videos };
+}
+
 // GET  /api/manage/followers            -> { weeks: [{ week, x:{followers,following,posts,source,recordedAt}, bluesky:{…}, instagram:{…} }] } newest first
 // POST /api/manage/followers  body: { week?: 'YYYY-MM-DD' (defaults to today, UK), source?, fetchBluesky?: true,
 //                                     counts: { x: { followers, following, posts }, bluesky: {…}, instagram: {…} } }
@@ -64,7 +82,9 @@ app.http('followers', {
         if (b.fetchBluesky || b.fetchAll) { try { counts.bluesky = { ...(await blueskyCounts()), source: 'Bluesky public API' }; } catch (e) { notes.push('Bluesky fetch failed: ' + e.message); } }
         if ((b.fetchX || b.fetchAll) && !(counts.x && counts.x.followers != null)) { try { counts.x = await xCounts(); } catch (e) { notes.push('X fetch failed: ' + e.message); } }
         if ((b.fetchInstagram || b.fetchAll) && !(counts.instagram && counts.instagram.followers != null)) { try { counts.instagram = await instagramCounts(); } catch (e) { notes.push('Instagram fetch failed: ' + e.message); } }
-        if (b.dry) return json({ ok: true, dry: true, week, counts, notes });
+        let ytVideos = null;
+        if ((b.fetchYouTube || b.fetchAll) && !(counts.youtube && counts.youtube.followers != null)) { try { const y = await youtubeData(); counts.youtube = y.counts; ytVideos = y.videos; } catch (e) { notes.push('YouTube fetch failed: ' + e.message); } }
+        if (b.dry) return json({ ok: true, dry: true, week, counts, notes, videoCount: ytVideos ? ytVideos.length : null, topVideos: ytVideos ? [...ytVideos].sort((a, b) => b.views - a.views).slice(0, 5) : null });
         const saved = [];
         for (const p of PLATFORMS) {
           const c = counts[p];
@@ -72,6 +92,10 @@ app.http('followers', {
           await store.put('followers', week, p, { Followers: num(c.followers), Following: num(c.following), Posts: num(c.posts), Views: num(c.views),
             Source: String(c.source || b.source || 'manual').slice(0, 80), RecordedAt: new Date().toISOString() });
           saved.push(p);
+        }
+        if (ytVideos && ytVideos.length) {
+          await store.put('socialstats', week, 'ytvideos', { Data: JSON.stringify(ytVideos.slice(0, 400).map(v => ({ id: v.id, t: String(v.title).slice(0, 120), v: v.views, l: v.likes, c: v.comments }))), RecordedAt: new Date().toISOString() });
+          saved.push('ytvideos');
         }
         return json({ ok: true, week, saved, notes });
       }

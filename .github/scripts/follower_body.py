@@ -10,4 +10,4 @@ try:
 except Exception as e:
     print('X read failed:', e, file=sys.stderr)
 print(json.dumps({'calls': [{'route': 'manage/followers', 'method': 'POST',
-                             'body': {'week': week, 'fetchBluesky': True, 'counts': counts}}]}))
+                             'body': {'week': week, 'fetchBluesky': True, 'fetchYouTube': True, 'counts': counts}}]}))
