@@ -117,7 +117,7 @@ app.http('socialStats', {
         const pm = new Map((prev ? prev.ytvideos : []).map(v => [v.id, v.v]));
         const rows = cur.map(v => ({ id: v.id, title: v.t, views: v.v, gained: prev && pm.has(v.id) && v.v != null && pm.get(v.id) != null ? v.v - pm.get(v.id) : (prev && !pm.has(v.id) ? v.v : null), isNew: !!prev && !pm.has(v.id) }));
         const top = prev ? rows.filter(r => r.gained != null).sort((a, b) => b.gained - a.gained)[0] : null;
-        w.ytWeek = { top: top && top.gained > 0 ? top : null, newVideos: rows.filter(r => r.isNew).map(r => ({ id: r.id, title: r.title, views: r.views })),
+        w.ytWeek = { top: top && top.gained > 0 ? top : null, top5: prev ? rows.filter(r => r.gained > 0).sort((a, b) => b.gained - a.gained).slice(0, 5) : [], newVideos: rows.filter(r => r.isNew).map(r => ({ id: r.id, title: r.title, views: r.views })),
           mostViewed: rows.filter(r => r.views != null).sort((a, b) => b.views - a.views).slice(0, 5), compared: !!prev };
         delete w.ytvideos;
       }
