@@ -71,7 +71,7 @@ app.http('socialStats', {
         }
         // YouTube video list read from the channel's Videos page (16 Dec 2026): [{id, title, views}]
         if (Array.isArray(b.youtubeVideos) && !b.dry) {
-          const vids = b.youtubeVideos.slice(0, 400).filter(v => /^[\w-]{6,20}$/.test(v.id || '')).map(v => ({ id: v.id, t: String(v.title || '').slice(0, 120), v: num(v.views) }));
+          const vids = b.youtubeVideos.slice(0, 400).filter(v => /^[\w-]{6,20}$/.test(v.id || '')).map(v => ({ id: v.id, t: String(v.title || '').slice(0, 120), v: num(v.views), l: num(v.likes), c: num(v.comments) }));
           await store.put('socialstats', b.week, 'ytvideos', { Data: JSON.stringify(vids), RecordedAt: new Date().toISOString() });
           saved.push('ytvideos');
         }
@@ -115,7 +115,7 @@ app.http('socialStats', {
         const w = list[i], cur = w.ytvideos; if (!Array.isArray(cur)) continue;
         const prev = list.slice(i + 1).find(x => Array.isArray(x.ytvideos));
         const pm = new Map((prev ? prev.ytvideos : []).map(v => [v.id, v.v]));
-        const rows = cur.map(v => ({ id: v.id, title: v.t, views: v.v, gained: prev && pm.has(v.id) && v.v != null && pm.get(v.id) != null ? v.v - pm.get(v.id) : (prev && !pm.has(v.id) ? v.v : null), isNew: !!prev && !pm.has(v.id) }));
+        const rows = cur.map(v => ({ id: v.id, title: v.t, views: v.v, likes: v.l ?? null, comments: v.c ?? null, gained: prev && pm.has(v.id) && v.v != null && pm.get(v.id) != null ? v.v - pm.get(v.id) : (prev && !pm.has(v.id) ? v.v : null), isNew: !!prev && !pm.has(v.id) }));
         const top = prev ? rows.filter(r => r.gained != null).sort((a, b) => b.gained - a.gained)[0] : null;
         w.ytWeek = { top: top && top.gained > 0 ? top : null, top5: prev ? rows.filter(r => r.gained > 0).sort((a, b) => b.gained - a.gained).slice(0, 5) : [], newVideos: rows.filter(r => r.isNew).map(r => ({ id: r.id, title: r.title, views: r.views })),
           mostViewed: rows.filter(r => r.views != null).sort((a, b) => b.views - a.views).slice(0, 5), compared: !!prev };
