@@ -84,7 +84,6 @@ async function load() {
 
     $('ssBody').classList.remove('muted');
     $('ssBody').innerHTML = `<div class="tiles">${tiles}</div><p class="muted small">Latest: ${esc(range(latest.week))}${arrivals ? ` · Site visits from other sites: ${arrivals}` : ''}</p>
-      ${bestCards(withPosts.find(w => w.best))}
       ${top}
       ${lineChart(withPosts, P.map(([k, t]) => ({ name: t, col: COL[k], val: w => w[k] ? w[k].posts : null })), 'Posts each week')}
       ${lineChart(withPosts, P.map(([k, t]) => ({ name: t, col: COL[k], val: w => likes(w[k]) })), 'Likes each week')}
