@@ -1,6 +1,6 @@
 const { app } = require('@azure/functions');
 const {
-  json, fail, store, isOwner, isRunner, crypto, S, visitData, ukDay, dayBefore, tallyFor, scoresFor, lastDays
+  json, fail, store, isOwner, isRunner, crypto, S, visitData, ukDay, ukHour, dayBefore, tallyFor, scoresFor, lastDays
 } = require('../shared-releases');
 
 app.http('hit', {
@@ -51,7 +51,9 @@ app.http('hit', {
       await Promise.all([
         store.incr('pageviews', today, `${path}|${ref.slice(0, 200)}|${device}`, { Views: 1 }, { Path: path, RefHost: ref.slice(0, 200), Device: device }),
         // places are counted once per visit (the page they arrived on), so their total is the number of visits
-        b.next ? Promise.resolve() : store.incr('pageplaces', today, tz, { Views: 1 }, { Place: tz }).catch(() => {})
+        b.next ? Promise.resolve() : store.incr('pageplaces', today, tz, { Views: 1 }, { Place: tz }).catch(() => {}),
+        // visits by UK hour of the day (from 16 Dec 2026), for the "When people visit" chart
+        b.next ? Promise.resolve() : store.incr('pagehours', today, String(ukHour()).padStart(2, '0'), { Views: 1 }).catch(() => {})
       ]);
       return { status: 204 };
     } catch (err) {
