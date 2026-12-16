@@ -70,6 +70,25 @@ async function loadAotyStats(days = 30) {
   } catch { box.innerHTML = ''; }
 }
 // What Surprise me landed on (added 30 Nov 2026)
+// When people visit (added 16 Dec 2026): visits by hour of the day (UK time) and a weekday × hour grid
+function hoursBlock(h, when) {
+  if (!h || !h.days) return `<h3>When people visit</h3><p class="muted">Times are counted from 16 December 2026 – check back after a few days.</p>`;
+  const by = h.byHour, max = Math.max(1, ...by), total = by.reduce((a, b) => a + b, 0);
+  if (!total) return `<h3>When people visit</h3><p class="muted">No visits timed ${esc(when)}.</p>`;
+  const lbl = i => (i % 12 || 12) + (i < 12 ? 'am' : 'pm');
+  const bars = by.map((v, i) => `<div class="hbar" title="${lbl(i)}–${lbl((i + 1) % 24)}: ${v} visit${v === 1 ? '' : 's'}"><span style="height:${Math.round(v / max * 100)}%"></span><i>${i % 3 === 0 ? lbl(i) : ''}</i></div>`).join('');
+  // busiest 3-hour stretch
+  let bi = 0, bv = -1; for (let i = 0; i < 24; i++) { const v = by[i] + by[(i + 1) % 24] + by[(i + 2) % 24]; if (v > bv) { bv = v; bi = i; } }
+  const peak = by.indexOf(Math.max(...by));
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], wk = h.byWeekdayHour, wmax = Math.max(1, ...wk.flat());
+  const dayTot = wk.map(r => r.reduce((a, b) => a + b, 0)), bestDay = dayTot.indexOf(Math.max(...dayTot));
+  const grid = `<table class="hgrid"><thead><tr><th></th>${by.map((_, i) => `<th>${i % 3 === 0 ? lbl(i) : ''}</th>`).join('')}<th>Total</th></tr></thead><tbody>${wk.map((r, d) => `<tr><th>${days[d]}</th>${r.map((v, i) => `<td title="${days[d]} ${lbl(i)}: ${v}" style="background:rgba(242,177,52,${v ? (0.15 + 0.85 * v / wmax).toFixed(2) : 0})">${v || ''}</td>`).join('')}<td><b>${dayTot[d]}</b></td></tr>`).join('')}</tbody></table>`;
+  return `<h3>When people visit</h3>
+    <p class="muted small">${total} visits ${esc(when)}, by the hour they arrived (UK time). Busiest hour: <b>${lbl(peak)}–${lbl((peak + 1) % 24)}</b> · busiest stretch: <b>${lbl(bi)}–${lbl((bi + 3) % 24)}</b>${h.days > 1 ? ` · busiest day: <b>${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][bestDay]}</b>` : ''}.${h.days < 7 ? ' Times are counted from 16 December 2026, so this fills in over the next few weeks.' : ''}</p>
+    <div class="hbars">${bars}</div>
+    ${h.days > 1 ? `<h4>By day of the week</h4><div style="overflow-x:auto">${grid}</div>` : ''}`;
+}
+
 function surpriseBlock(list, when) {
   if (!list.length) return `<h3>Surprise me picks</h3><p class="muted">Nothing picked ${esc(when)} yet.</p>`;
   const d = x => new Date(x + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -125,6 +144,7 @@ async function loadVisits(days = 30, attempt = 1) {
       ? `${tiles}
          <h3>Last 7 days</h3>${week7(v.last7 || [])}
          ${today ? '' : `<h3>Every day in this period</h3><div class="vbars">${bars}</div>`}
+         ${hoursBlock(v.hours, today ? when : 'in this period')}
          ${guessBlock(v.guess, today, when)}
          <div id="voteStats"></div>
          <div id="aotyStats"></div>

@@ -49,9 +49,15 @@ const lastDays = n => { const out = []; let d = ukDay(); for (let i = 0; i < n; 
 async function visitData(days, top = 20, onlyDay = null) {
   const ds = onlyDay ? [onlyDay] : lastDays(days);   // onlyDay = one UK date (the "Yesterday" filter)
   // one query per table for the whole period (dates sort as text), instead of one per day
-  const [pv, pl, cl] = await Promise.all([store.rowsBetween('pageviews', ds[0], ds[ds.length - 1]),
+  const [pv, pl, cl, ph] = await Promise.all([store.rowsBetween('pageviews', ds[0], ds[ds.length - 1]),
     store.rowsBetween('pageplaces', ds[0], ds[ds.length - 1]).catch(() => []),
-    store.rowsBetween('clicks', ds[0], ds[ds.length - 1]).catch(() => [])]);
+    store.rowsBetween('clicks', ds[0], ds[ds.length - 1]).catch(() => []),
+    store.rowsBetween('pagehours', ds[0], ds[ds.length - 1]).catch(() => [])]);
+  // visits by hour (0–23, UK time) and by weekday × hour (0 = Monday), recorded from 16 Dec 2026
+  const hours = Array(24).fill(0), week = Array.from({ length: 7 }, () => Array(24).fill(0));
+  for (const r of ph) { const h = Number(r.rk), n = Number(r.Views || 0); if (!(h >= 0 && h < 24)) continue;
+    hours[h] += n; week[(new Date(r.pk + 'T12:00:00Z').getUTCDay() + 6) % 7][h] += n; }
+  const hourDays = new Set(ph.map(r => r.pk)).size;
   // button presses: total per button, plus how many today and in the last 7 days
   const l7c = new Set(lastDays(7)), todayC = ukDay(), cm = new Map();
   for (const r of cl) { const e = cm.get(r.rk) || { Name: r.Name || r.rk, Count: 0, Last7: 0, Today: 0 }; const n = Number(r.Count || 0);
@@ -64,7 +70,8 @@ async function visitData(days, top = 20, onlyDay = null) {
   const l7 = new Set(lastDays(7));
   return { byDay, pages: topList(sum(pv, r => r.Path || '/'), 'Path'), refs: topList(sum(pv, r => r.RefHost ? r.RefHost : null), 'RefHost'),
            places: topList(sum(pl, r => r.Place || r.rk), 'Place'),
-           last7: byDay.filter(r => l7.has(r.ViewDate.slice(0, 10))).map(r => ({ ViewDate: r.ViewDate, Views: r.Views })), clicks };
+           last7: byDay.filter(r => l7.has(r.ViewDate.slice(0, 10))).map(r => ({ ViewDate: r.ViewDate, Views: r.Views })), clicks,
+           hours: { byHour: hours, byWeekdayHour: week, days: hourDays } };
 }
 
 
