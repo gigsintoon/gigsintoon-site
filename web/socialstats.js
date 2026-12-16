@@ -59,7 +59,7 @@ function youtubeTable(weeks, ytGain) {
       <td class="bestcell">${t ? `<ol style="margin:0;padding-left:18px">${(w.ytWeek.top5 && w.ytWeek.top5.length ? w.ytWeek.top5 : [t]).map(v => `<li><a href="https://youtu.be/${esc(v.id)}" target="_blank" rel="noopener">${esc(v.title)}</a> <span class="muted small">+${n(v.gained)} (${n(v.views)} in all${v.likes != null ? ` · ${n(v.likes)} 👍` : ''}${v.comments ? ` · ${n(v.comments)} 💬` : ''})</span></li>`).join('')}</ol>` : (w.ytWeek && !w.ytWeek.compared ? '<span class="muted small">Starts from the next weekly reading</span>' : '–')}</td></tr>`; }).join('');
   const mv = (rows.find(w => w.ytWeek && w.ytWeek.mostViewed && w.ytWeek.mostViewed.length) || {}).ytWeek;
   return `<h3 style="color:${COL.youtube}">YouTube</h3><div style="overflow-x:auto"><table class="foltable"><thead><tr><th>Week ending</th><th>Subscribers</th><th>Total views</th><th>Views gained</th><th>Videos</th><th>Top 5 videos that week</th></tr></thead><tbody>${body}</tbody></table></div>
-    ${mv ? `<p class="small muted" style="margin-top:8px">Most viewed videos of all time: ${mv.mostViewed.map(v => `<a href="https://youtu.be/${esc(v.id)}" target="_blank" rel="noopener">${esc(v.title)}</a> (${n(v.views)})`).join(' · ')}</p>` : ''}`;
+    ${mv ? `<h4 style="margin:14px 0 6px">Most viewed videos of all time</h4><ol style="margin:0;padding-left:22px">${mv.mostViewed.map(v => `<li style="margin:3px 0"><a href="https://youtu.be/${esc(v.id)}" target="_blank" rel="noopener">${esc(v.title)}</a> <span class="muted small">${n(v.views)} views${v.likes != null ? ` · ${n(v.likes)} 👍` : ''}${v.comments ? ` · ${n(v.comments)} 💬` : ''}</span></li>`).join('')}</ol>` : ''}`;
 }
 
 function platformTable(weeks, k, t) {
