@@ -69,6 +69,19 @@ app.http('socialStats', {
           if (!b.dry) await store.put('socialstats', b.week, p, { Data: JSON.stringify(clean), Source: String(b.source || 'Buffer analytics').slice(0, 80), RecordedAt: new Date().toISOString() });
           saved.push(p);
         }
+        // the most popular post of the week on each platform (16 Dec 2026), with its own figures
+        if (b.best && typeof b.best === 'object' && !b.dry) {
+          const best = {};
+          for (const p of PLATFORMS) {
+            const t = b.best[p]; if (!t) continue;
+            const o = { text: String(t.text || '').slice(0, 280), link: /^https:\/\//.test(t.link || '') ? String(t.link).slice(0, 300) : null,
+              image: /^https:\/\//.test(t.image || '') ? String(t.image).slice(0, 500) : null, at: String(t.at || t.dueAt || '').slice(0, 25), kind: String(t.kind || '').slice(0, 20) };
+            for (const k of KEEP) { const v = num(t[k]); if (v != null) o[k] = v; }
+            best[p] = o;
+          }
+          await store.put('socialstats', b.week, 'best', { Data: JSON.stringify(best), RecordedAt: new Date().toISOString() });
+          saved.push('best');
+        }
         if (Array.isArray(b.top) && !b.dry) {
           const top = b.top.slice(0, 15).map(t => ({ platform: String(t.platform || ''), text: String(t.text || '').slice(0, 140), link: String(t.link || '').slice(0, 300),
             reactions: num(t.reactions), comments: num(t.comments), views: num(t.views), impressions: num(t.impressions) }));
