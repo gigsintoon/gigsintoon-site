@@ -69,6 +69,12 @@ app.http('socialStats', {
           if (!b.dry) await store.put('socialstats', b.week, p, { Data: JSON.stringify(clean), Source: String(b.source || 'Buffer analytics').slice(0, 80), RecordedAt: new Date().toISOString() });
           saved.push(p);
         }
+        // YouTube video list read from the channel's Videos page (16 Dec 2026): [{id, title, views}]
+        if (Array.isArray(b.youtubeVideos) && !b.dry) {
+          const vids = b.youtubeVideos.slice(0, 400).filter(v => /^[\w-]{6,20}$/.test(v.id || '')).map(v => ({ id: v.id, t: String(v.title || '').slice(0, 120), v: num(v.views) }));
+          await store.put('socialstats', b.week, 'ytvideos', { Data: JSON.stringify(vids), RecordedAt: new Date().toISOString() });
+          saved.push('ytvideos');
+        }
         // the most popular post of the week on each platform (16 Dec 2026), with its own figures
         if (b.best && typeof b.best === 'object' && !b.dry) {
           const best = {};
@@ -104,6 +110,17 @@ app.http('socialStats', {
         weeks.get(r.pk).youtube = { subscribers: r.Followers ?? null, views: r.Views ?? null, videos: r.Posts ?? null };
       }
       const list = [...weeks.values()].filter(w => isSunday(w.week)).sort((a, b) => b.week.localeCompare(a.week)).slice(0, 104);
+      // YouTube: most watched video each week = most views gained since the previous reading; new uploads counted too
+      for (let i = 0; i < list.length; i++) {
+        const w = list[i], cur = w.ytvideos; if (!Array.isArray(cur)) continue;
+        const prev = list.slice(i + 1).find(x => Array.isArray(x.ytvideos));
+        const pm = new Map((prev ? prev.ytvideos : []).map(v => [v.id, v.v]));
+        const rows = cur.map(v => ({ id: v.id, title: v.t, views: v.v, gained: prev && pm.has(v.id) && v.v != null && pm.get(v.id) != null ? v.v - pm.get(v.id) : (prev && !pm.has(v.id) ? v.v : null), isNew: !!prev && !pm.has(v.id) }));
+        const top = prev ? rows.filter(r => r.gained != null).sort((a, b) => b.gained - a.gained)[0] : null;
+        w.ytWeek = { top: top && top.gained > 0 ? top : null, newVideos: rows.filter(r => r.isNew).map(r => ({ id: r.id, title: r.title, views: r.views })),
+          mostViewed: rows.filter(r => r.views != null).sort((a, b) => b.views - a.views).slice(0, 5), compared: !!prev };
+        delete w.ytvideos;
+      }
       const site = await siteWeeks(list.map(w => w.week));
       for (const w of list) w.site = site[w.week] || null;
       return json({ weeks: list });
