@@ -17,7 +17,7 @@ function places(rows) {
   return rows.length ? '<ol>' + rows.map(r => `<li>${esc(placeName(r.Place))} <span class="muted">${r.Views}</span></li>`).join('') + '</ol>' : '<p class="muted">None yet - this started counting on 13 Nov 2026.</p>';
 }
 function week7(rows) {
-  const by = {}; rows.forEach(r => { by[r.ViewDate.slice(0, 10)] = r.Views; });
+  const by = {}; rows.forEach(r => { by[r.ViewDate.slice(0, 10)] = r.Visits ?? r.Views; });   // visits (17 Dec 2026), page views only before visits were counted
   const days = []; const now = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date()));
   for (let i = 6; i >= 0; i--) { const d = new Date(now); d.setUTCDate(d.getUTCDate() - i); const k = d.toISOString().slice(0, 10);
     days.push({ k, n: by[k] || 0, label: d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }) }); }
@@ -128,22 +128,23 @@ async function loadVisits(days = 30, attempt = 1) {
       if (w) v.last7 = w.last7;
     }
     const total = v.byDay.reduce((s, d) => s + d.Views, 0), mob = v.byDay.reduce((s, d) => s + d.Mobile, 0);
-    const max = Math.max(1, ...v.byDay.map(d => d.Views));
-    const bars = v.byDay.map(d => `<div class="vbar" title="${d.ViewDate.slice(0, 10)}: ${d.Views}"><i style="height:${Math.round(d.Views / max * 100)}%"></i></div>`).join('');
-    const best = v.byDay.reduce((a, d) => d.Views > (a ? a.Views : 0) ? d : a, null);
+    const vis = d => d.Visits ?? d.Views;   // charts show visits (Michael, 17 Dec 2026)
+    const max = Math.max(1, ...v.byDay.map(vis));
+    const bars = v.byDay.map(d => `<div class="vbar" title="${d.ViewDate.slice(0, 10)}: ${vis(d)} visits, ${d.Views} page views"><i style="height:${Math.round(vis(d) / max * 100)}%"></i></div>`).join('');
+    const best = v.byDay.reduce((a, d) => vis(d) > (a ? vis(a) : 0) ? d : a, null);
     const list = (rows, k) => rows.length ? '<ol>' + rows.map(r => `<li>${esc(r[k] || '(direct)')}${r.Label ? ` <span class="muted">(${esc(r.Label)})</span>` : ''} <span class="muted">${r.Views}</span></li>`).join('') + '</ol>' : '<p class="muted">None yet.</p>';
     const today = days === 1 || isY;   // "Today"/"Yesterday" filter: one day's numbers (UK date), no averages or day-by-day bars
     const yd = new Date(Date.now() - (isY ? 2 : 1) * 864e5), yk = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(yd);
     const yest = (v.last7 || []).find(d => d.ViewDate.slice(0, 10) === yk);
     const tiles = today
       ? `<div class="tiles">${v.visits != null ? `<div><b>${v.visits}</b><span>visits ${when}</span></div>` : ''}<div><b>${total}</b><span>page views ${when}</span></div><div><b>${Math.round(mob / total * 100)}%</b><span>on phones</span></div>
-           <div><b>${v.pages.length}${v.pages.length >= 20 ? "+" : ""}</b><span>different pages</span></div><div><b>${yest ? yest.Views : 0}</b><span>${isY ? 'the day before' : 'yesterday'}, for comparison</span></div></div>`
-      : `<div class="tiles">${v.visits != null ? `<div><b>${v.visits}</b><span>visits</span></div>` : ''}<div><b>${total}</b><span>page views</span></div><div><b>${Math.round(total / Math.max(1, v.byDay.length))}</b><span>a day on average</span></div>
-           <div><b>${Math.round(mob / total * 100)}%</b><span>on phones</span></div><div><b>${best ? best.Views : 0}</b><span>busiest day${best ? ' · ' + new Date(best.ViewDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}</span></div></div>`;
+           <div><b>${v.pages.length}${v.pages.length >= 20 ? "+" : ""}</b><span>different pages</span></div><div><b>${yest ? (yest.Visits ?? yest.Views) : 0}</b><span>visits ${isY ? 'the day before' : 'yesterday'}, for comparison</span></div></div>`
+      : `<div class="tiles">${v.visits != null ? `<div><b>${v.visits}</b><span>visits</span></div>` : ''}<div><b>${total}</b><span>page views</span></div><div><b>${Math.round(v.byDay.reduce((s, d) => s + vis(d), 0) / Math.max(1, v.byDay.length))}</b><span>visits a day on average</span></div>
+           <div><b>${Math.round(mob / total * 100)}%</b><span>on phones</span></div><div><b>${best ? vis(best) : 0}</b><span>visits on the busiest day${best ? ' · ' + new Date(best.ViewDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}</span></div></div>`;
     $('visitBody').innerHTML = total
       ? `${tiles}
-         <h3>Last 7 days</h3>${week7(v.last7 || [])}
-         ${today ? '' : `<h3>Every day in this period</h3><div class="vbars">${bars}</div>`}
+         <h3>Visits in the last 7 days</h3>${week7(v.last7 || [])}
+         ${today ? '' : `<h3>Visits every day in this period</h3><div class="vbars">${bars}</div>`}
          ${hoursBlock(v.hours, today ? when : 'in this period')}
          ${guessBlock(v.guess, today, when)}
          <div id="voteStats"></div>
