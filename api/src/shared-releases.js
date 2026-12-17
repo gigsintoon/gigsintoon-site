@@ -65,12 +65,14 @@ async function visitData(days, top = 20, onlyDay = null) {
   const clicks = [...cm.values()].sort((x, y) => y.Count - x.Count);
   const sum = (rows, keyFn) => { const m = new Map(); for (const r of rows) { const k = keyFn(r); if (k === null) continue; m.set(k, (m.get(k) || 0) + Number(r.Views || 0)); } return m; };
   const dayMap = new Map(); for (const r of pv) { const e = dayMap.get(r.pk) || { Views: 0, Mobile: 0 }; e.Views += Number(r.Views || 0); if (r.Device === 'mobile') e.Mobile += Number(r.Views || 0); dayMap.set(r.pk, e); }
-  const byDay = [...dayMap.entries()].sort().map(([d, e]) => ({ ViewDate: d + 'T00:00:00.000Z', Views: e.Views, Mobile: e.Mobile }));
+  // visits per day = arrivals (from the places table, one row per visit); null on days before places were counted
+  const visDay = new Map(); for (const r of pl) visDay.set(r.pk, (visDay.get(r.pk) || 0) + Number(r.Views || 0));
+  const byDay = [...dayMap.entries()].sort().map(([d, e]) => ({ ViewDate: d + 'T00:00:00.000Z', Views: e.Views, Mobile: e.Mobile, Visits: visDay.has(d) ? visDay.get(d) : null }));
   const topList = (m, name) => [...m.entries()].sort((x, y) => y[1] - x[1]).slice(0, top).map(([k, v]) => ({ [name]: k, Views: v }));
   const l7 = new Set(lastDays(7));
   return { byDay, pages: topList(sum(pv, r => r.Path || '/'), 'Path'), refs: topList(sum(pv, r => r.RefHost ? r.RefHost : null), 'RefHost'),
            places: topList(sum(pl, r => r.Place || r.rk), 'Place'),
-           last7: byDay.filter(r => l7.has(r.ViewDate.slice(0, 10))).map(r => ({ ViewDate: r.ViewDate, Views: r.Views })), clicks,
+           last7: byDay.filter(r => l7.has(r.ViewDate.slice(0, 10))).map(r => ({ ViewDate: r.ViewDate, Views: r.Views, Visits: r.Visits })), clicks,
            hours: { byHour: hours, byWeekdayHour: week, days: hourDays },
            // visits = arrivals on the site (one per visit, whatever pages they then look at) – same count as the places and the hours
            visits: pl.reduce((a, r) => a + Number(r.Views || 0), 0) };
