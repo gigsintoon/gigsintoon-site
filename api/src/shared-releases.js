@@ -71,7 +71,9 @@ async function visitData(days, top = 20, onlyDay = null) {
   return { byDay, pages: topList(sum(pv, r => r.Path || '/'), 'Path'), refs: topList(sum(pv, r => r.RefHost ? r.RefHost : null), 'RefHost'),
            places: topList(sum(pl, r => r.Place || r.rk), 'Place'),
            last7: byDay.filter(r => l7.has(r.ViewDate.slice(0, 10))).map(r => ({ ViewDate: r.ViewDate, Views: r.Views })), clicks,
-           hours: { byHour: hours, byWeekdayHour: week, days: hourDays } };
+           hours: { byHour: hours, byWeekdayHour: week, days: hourDays },
+           // visits = arrivals on the site (one per visit, whatever pages they then look at) – same count as the places and the hours
+           visits: pl.reduce((a, r) => a + Number(r.Views || 0), 0) };
 }
 
 
