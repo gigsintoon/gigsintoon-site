@@ -136,9 +136,9 @@ async function loadVisits(days = 30, attempt = 1) {
     const yd = new Date(Date.now() - (isY ? 2 : 1) * 864e5), yk = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(yd);
     const yest = (v.last7 || []).find(d => d.ViewDate.slice(0, 10) === yk);
     const tiles = today
-      ? `<div class="tiles"><div><b>${total}</b><span>page views ${when}</span></div><div><b>${Math.round(mob / total * 100)}%</b><span>on phones</span></div>
+      ? `<div class="tiles">${v.visits != null ? `<div><b>${v.visits}</b><span>visits ${when}</span></div>` : ''}<div><b>${total}</b><span>page views ${when}</span></div><div><b>${Math.round(mob / total * 100)}%</b><span>on phones</span></div>
            <div><b>${v.pages.length}${v.pages.length >= 20 ? "+" : ""}</b><span>different pages</span></div><div><b>${yest ? yest.Views : 0}</b><span>${isY ? 'the day before' : 'yesterday'}, for comparison</span></div></div>`
-      : `<div class="tiles"><div><b>${total}</b><span>page views</span></div><div><b>${Math.round(total / Math.max(1, v.byDay.length))}</b><span>a day on average</span></div>
+      : `<div class="tiles">${v.visits != null ? `<div><b>${v.visits}</b><span>visits</span></div>` : ''}<div><b>${total}</b><span>page views</span></div><div><b>${Math.round(total / Math.max(1, v.byDay.length))}</b><span>a day on average</span></div>
            <div><b>${Math.round(mob / total * 100)}%</b><span>on phones</span></div><div><b>${best ? best.Views : 0}</b><span>busiest day${best ? ' · ' + new Date(best.ViewDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}</span></div></div>`;
     $('visitBody').innerHTML = total
       ? `${tiles}
