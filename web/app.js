@@ -86,7 +86,7 @@ function countPage() {
   const path = viewPath();
   if (noCount || lastCounted === null || path === lastCounted) return;
   lastCounted = path;
-  try { fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ path, next: 1 }) }); } catch { /* ignore */ }
+  try { fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ path, next: 1 }) }).catch(() => {}); } catch { /* ignore */ }
 }
 function countVisit(as) {
   if (noCount) return;
@@ -99,7 +99,7 @@ function countVisit(as) {
     if (!land || !/^\/(day|gig|band)\/[\w-]{1,10}$/.test(land.p || '') || Date.now() - (land.t || 0) > 60000) land = null;
     fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
       body: JSON.stringify({ path: as || (land && land.p) || viewPath(), ref: viaDomain ? 'https://' + viaDomain + '/' : land ? land.r : document.referrer,
-        tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || '') }) });
+        tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || '') }) }).catch(() => {}); // a blocked or dropped count is fine – don't report it as a fault
   } catch { /* ignore */ }
 }
 
