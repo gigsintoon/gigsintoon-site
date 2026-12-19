@@ -5,7 +5,7 @@
   function report(msg, src, line) {
     if (sent >= 3 || !msg) return; sent++;
     try { fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
-      body: JSON.stringify({ jserr: { msg: String(msg).slice(0, 300), src: String(src || '').slice(0, 200), line: line || 0, page: (location.pathname + location.search).slice(0, 120) } }) }); } catch (e) { /* ignore */ }
+      body: JSON.stringify({ jserr: { msg: String(msg).slice(0, 300), src: String(src || '').slice(0, 200), line: line || 0, page: (location.pathname + location.search).slice(0, 120) } }) }).catch(function () {}); } catch (e) { /* ignore */ }
   }
   window.addEventListener('error', function (e) { if (e instanceof ErrorEvent) report(e.message, e.filename, e.lineno); });
   window.addEventListener('unhandledrejection', function (e) { var r = e.reason; report('Unhandled: ' + (r && r.message ? r.message : String(r)), r && r.stack ? String(r.stack).split('\n')[1] : '', 0); });
