@@ -5,10 +5,10 @@ name: Weekly follower counts
 # by a Claude scheduled task (or entered by hand).
 # GitHub runs schedules in UTC: 23:00 Sat (= midnight in British Summer Time) and 00:00 Sun (= midnight GMT);
 # the job only records when it's Sunday 00:00-05:59 in London (schedules can start late).
+# 20 Dec 2026 (Michael): schedule switched off so all four platforms are recorded together by the
+# Sunday 11:53 scheduled task (X and Instagram read from the profile pages, Bluesky and YouTube via the site).
+# Kept for running by hand.
 on:
-  schedule:
-    - cron: '0 23 * * 6'
-    - cron: '0 0 * * 0'
   workflow_dispatch:
     inputs:
       force:
