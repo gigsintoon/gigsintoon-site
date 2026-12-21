@@ -462,6 +462,7 @@ async function gig(request, context) {
       }
       if (b.setlist) g.SetlistJson = JSON.stringify(b.setlist);
       if (b.setlistUrl) g.SetlistUrl = b.setlistUrl;
+      if (b.setlistNote !== undefined) g.SetlistNote = b.setlistNote ? String(b.setlistNote).slice(0, 300) : null;
       if (b.playlistUrl) g.PlaylistUrl = b.playlistUrl;
       let videosSaved = null;
       if (Array.isArray(b.videos)) {

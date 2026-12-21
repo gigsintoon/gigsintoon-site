@@ -152,6 +152,7 @@ async function showGig(id) {
         <p><button class="btn" id="wuSave">Save</button> <button class="btn ghost" id="wuCancel">Cancel</button> <span id="wuMsg" class="muted"></span></p></div>` : ''}
       ${(g.Videos || []).length ? `<h2>Video${g.Videos.length > 1 ? 's' : ''} from the night</h2><div class="gigvids">${g.Videos.map(v => `<figure><div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.id)}" title="${esc(v.title || 'Video')}" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>${v.title ? `<figcaption>${esc(v.title)}</figcaption>` : ''}</figure>`).join('')}</div>` : ''}
       ${sets ? `<h2>Setlist</h2><div class="sets">${sets}</div>` : ''}
+      ${isAdmin && !asVisitor && g.SetlistNote ? `<p class="meta">📝 Setlist note (only you see this): ${esc(g.SetlistNote)}</p>` : ''}
       ${g.SetlistUrl && sets ? `<p class="meta">Setlist from <a href="${esc(g.SetlistUrl)}" target="_blank" rel="noopener">setlist.fm</a></p>` : ''}
       <section class="memories" id="memBox"><h2>Memories from the night</h2><div id="memList" class="muted">Loading…</div>
         <p><button type="button" class="btn" id="memOpen">Share your memory</button></p><div id="memForm" hidden></div></section>`;

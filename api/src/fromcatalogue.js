@@ -265,7 +265,7 @@ function gig(s, id, all) {
   if (!g0 || (!all && g0.Status !== 'Posted')) return null;
   const v = s.venues.get(g0.VenueId) || {};
   const g = { GigId: g0.GigId, GigDate: g0.GigDate, GigYear: +d10(g0.GigDate).slice(0, 4), TourName: g0.TourName, WriteUp: g0.WriteUp, Status: g0.Status,
-              Venue: venueOf(s, g0), City: v.City ?? null, SetlistUrl: g0.SetlistUrl, PlaylistUrl: g0.PlaylistUrl };
+              Venue: venueOf(s, g0), City: v.City ?? null, SetlistUrl: g0.SetlistUrl, PlaylistUrl: g0.PlaylistUrl, SetlistNote: g0.SetlistNote || null };
   g.Setlist = JSON.parse(g0.SetlistJson || '[]');
   g.Bands = (s.gigBands.get(id) || []).map(x => ({ BandId: x.BandId, Name: (s.bands.get(x.BandId) || {}).Name, Billing: x.Billing }));
   g.Images = (s.imgGig.get(id) || []).map(i => ({ Url: i.PublicUrl, Kind: i.Kind, AltText: i.AltText }));
