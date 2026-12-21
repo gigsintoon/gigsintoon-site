@@ -43,6 +43,15 @@ function gigLd(g, when) {
           performer: g.Bands.map(b => ({ '@type': 'MusicGroup', name: b.Name })), image: (g.Images || []).map(i => i.Url).slice(0, 4),
           description: `Gig memory from ${when}${g.TourName ? ' – ' + g.TourName : ''}`, url: `${SITE}/gig/${g.GigId}` });
 }
+// Band, gig and day pages are known to search engines by their short links (/band/1343, /gig/112, /day/12-21),
+// which the server sends with the right title and canonical already in place (21 Dec 2026)
+function canonicalPath() {
+  const p = new URLSearchParams(location.search);
+  if (/^\d{1,6}$/.test(p.get('gig') || '')) return '/gig/' + p.get('gig');
+  if (/^\d{1,6}$/.test(p.get('band') || '')) return '/band/' + p.get('band');
+  if (/^\d{2}-\d{2}$/.test(p.get('date') || '')) return '/day/' + p.get('date');
+  return location.pathname + location.search;
+}
 function setMeta(title, desc) {
   setLd(null);
   const home = homeLanding; homeLanding = false;
@@ -53,7 +62,7 @@ function setMeta(title, desc) {
   // ?date= / ?band= / ?gig= page in the sitemap as a copy of the home page ("Alternate page with proper canonical tag").
   let c = document.querySelector('link[rel="canonical"]');
   if (!c) { c = document.createElement('link'); c.rel = 'canonical'; document.head.appendChild(c); }
-  c.setAttribute('href', 'https://www.gigsintoon.co.uk' + (home ? '/' : location.pathname + location.search));
+  c.setAttribute('href', 'https://www.gigsintoon.co.uk' + (home ? '/' : canonicalPath()));
   if (typeof countPage === 'function') countPage();
 }
 window.addEventListener('popstate', routeNow);
