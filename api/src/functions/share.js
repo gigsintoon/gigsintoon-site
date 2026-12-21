@@ -67,17 +67,30 @@ async function cardFor(kind, key) {
   return { target: '/' };
 }
 
-function page(c, url) {
+// Search engines (21 Dec 2026): Google reported ?band= / ?gig= pages as copies of the home page, because every
+// address got the same index.html (title "Gigs in toon – On This Day", no canonical) until the script ran.
+// So the short links (/band/1343, /gig/112, /day/12-21) are now the real pages: the full site's index.html with that
+// page's own title, description, canonical and preview tags already in it. app-core.js then shows the right page.
+// If index.html can't be fetched, the old small redirect page is sent instead.
+let indexCache = { at: 0, html: '' };
+async function indexHtml() {
+  if (indexCache.html && Date.now() - indexCache.at < 300000) return indexCache.html;
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), 6000);
+  try {
+    const r = await fetch(BASE + '/index.html', { signal: c.signal });
+    const h = r.ok ? await r.text() : '';
+    if (/<head>/i.test(h) && /app-core\.js/.test(h)) indexCache = { at: Date.now(), html: h };
+  } catch { /* keep the old copy, if any */ } finally { clearTimeout(t); }
+  return indexCache.html;
+}
+function headTags(c, url, canonical) {
   const title = c.title || 'Gigs in toon – music on the day it happened';
   const desc = c.description || 'A lifetime of music I love – my collection and gig memories, on the day they happened.';
   const image = c.image || DEFAULT_IMG;
   const big = !c.image || c.image === DEFAULT_IMG || c.photo || c.card;   // covers are square: small card; photos and the banner: large
-  const to = esc(c.target || '/');
-  return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title>
+  return `<title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
-<link rel="canonical" href="${esc(BASE + (c.target || '/'))}">
+<link rel="canonical" href="${esc(BASE + canonical)}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Gigs in toon">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(image)}">
@@ -85,7 +98,23 @@ function page(c, url) {
 ${image === DEFAULT_IMG || c.card ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : ''}
 <meta name="twitter:card" content="${big ? 'summary_large_image' : 'summary'}"><meta name="twitter:site" content="@gigsintoon">
 <meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}">
-<meta name="twitter:image" content="${esc(image)}">
+<meta name="twitter:image" content="${esc(image)}">`;
+}
+// The full site page for a short link: index.html with its general title/description/preview tags swapped for this page's
+function fullPage(html, c, url, canonical) {
+  const head = html
+    .replace(/[ \t]*<title>[\s\S]*?<\/title>\s*\n?/i, '')
+    .replace(/[ \t]*<meta\s+(name="description"|property="og:[^"]*"|name="twitter:[^"]*")[^>]*>\s*\n?/gi, '')
+    .replace(/[ \t]*<link\s+rel="canonical"[^>]*>\s*\n?/gi, '');
+  return head.replace(/(<meta\s+name="viewport"[^>]*>)/i, `$1\n${headTags(c, url, canonical)}`);
+}
+
+function page(c, url) {
+  const title = c.title || 'Gigs in toon – music on the day it happened';
+  const to = esc(c.target || '/');
+  return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+${headTags(c, url, c.target || '/')}
 <meta http-equiv="refresh" content="0;url=${to}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>body{font:16px system-ui,sans-serif;background:#111;color:#eee;display:grid;place-items:center;min-height:90vh}a{color:#f5b041}</style>
@@ -278,6 +307,11 @@ app.http('share', {
     const m = /^\/(gig|day|band)\/([\w-]{1,10})\/?$/.exec(path);
     const c = m ? await cardFor(m[1], m[2]) : { target: '/' };
     if (m && c.title) { c.image = `${BASE}/api/card/${m[1]}/${m[2]}.jpg`; c.card = true; }   // branded preview picture
+    if (m && c.title) {
+      const short = `/${m[1]}/${m[2]}`, html = await indexHtml();
+      if (html) return { status: 200, body: request.method === 'HEAD' ? '' : fullPage(html, c, BASE + short, short),
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' } };
+    }
     return { status: 200, body: page(c, BASE + (m ? `/${m[1]}/${m[2]}` : '/')),
       headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600' } };
   }
