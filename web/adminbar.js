@@ -46,17 +46,19 @@
       } catch { /* ignore while typing */ }
     }, 250);
   }
-  document.addEventListener('input', e => { const inp = e.target.closest('.afind input'); if (inp) runFind(inp); });
-  document.addEventListener('focusin', e => { const inp = e.target.closest('.afind input'); if (inp) runFind(inp); });
+  // Safari can send focus events whose target is the page itself (no .closest) – 21 Dec 2026
+  const near = (e, sel) => (e.target && e.target.closest ? e.target.closest(sel) : null);
+  document.addEventListener('input', e => { const inp = near(e, '.afind input'); if (inp) runFind(inp); });
+  document.addEventListener('focusin', e => { const inp = near(e, '.afind input'); if (inp) runFind(inp); });
   document.addEventListener('click', e => {
-    const b = e.target.closest('.afind .afc'); if (!b) return;
+    const b = near(e, '.afind .afc'); if (!b) return;
     e.preventDefault(); e.stopPropagation();
     const k = b.dataset.f;
     if (k === 'unposted') fset.unposted = !fset.unposted; else fset['ex_' + k] = !fset['ex_' + k];
     saveF(); runFind(b.closest('.afind').querySelector('input'));
   }, true);
-  document.addEventListener('submit', e => { const f = e.target.closest('.afind'); if (!f) return; e.preventDefault(); const a = f.querySelector('.afres a'); if (a) location.href = a.href; });
-  document.addEventListener('click', e => { if (!e.target.closest('.afind')) document.querySelectorAll('.afres').forEach(b => b.hidden = true); });
+  document.addEventListener('submit', e => { const f = near(e, '.afind'); if (!f) return; e.preventDefault(); const a = f.querySelector('.afres a'); if (a) location.href = a.href; });
+  document.addEventListener('click', e => { if (!near(e, '.afind')) document.querySelectorAll('.afres').forEach(b => b.hidden = true); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { document.querySelectorAll('.afres').forEach(b => b.hidden = true); document.querySelectorAll('.amenu[open]').forEach(d => d.open = false); } });
   document.addEventListener('click', e => { document.querySelectorAll('.amenu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
   // Unread messages: "Messages (2)" in red
