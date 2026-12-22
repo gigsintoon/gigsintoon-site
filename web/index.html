@@ -22,7 +22,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <meta name="theme-color" content="#111214">
-  <link rel="stylesheet" href="/styles.css?v=20261222f">
+  <link rel="stylesheet" href="/styles.css?v=20261222i">
 </head>
 <body>
   <a class="skip" href="#main">Skip to the releases</a>
@@ -141,6 +141,21 @@
       <h1>🎟️ Upcoming gigs</h1>
       <p class="muted">Gigs I'm going to – come and say hello! After the night, each one becomes a gig memory with photos and the setlist.</p>
       <div id="upcomingBody"><p class="muted">Loading…</p></div>
+      <section class="recgig">
+        <h2>🤘 Recommend a gig</h2>
+        <p class="muted">Know a gig in the North East I shouldn't miss? Tell me about it – you might just see me there!</p>
+        <form id="recForm" class="form recform" autocomplete="off">
+          <label>Band(s) <input name="band" required maxlength="150" placeholder="e.g. The Guillotines"></label>
+          <label>Date <input name="date" type="date"></label>
+          <label>Venue <input name="venue" maxlength="120" placeholder="e.g. Central Bar, Gateshead"></label>
+          <label>Link to tickets or info <input name="link" type="url" maxlength="300" placeholder="optional"></label>
+          <label>Why should I go? <textarea name="why" rows="3" maxlength="1000" placeholder="optional"></textarea></label>
+          <label>Your name <input name="name" maxlength="100" placeholder="optional"></label>
+          <label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+          <button class="btn" type="submit">Send recommendation</button>
+          <p id="recMsg" class="muted" role="status"></p>
+        </form>
+      </section>
     </section>
     <section id="lovedView" hidden>
       <h1>Followers' favourites</h1>
@@ -165,7 +180,7 @@
   <script src="/app-pages.js?v=20261222f"></script>
   <script src="/app-games.js?v=20261222b"></script>
   <script src="/app-search.js?v=20261207d"></script>
-  <script src="/app-vote.js?v=20261222g"></script>
+  <script src="/app-vote.js?v=20261222i"></script>
   <script src="/app-aoty.js?v=20261207c"></script>
   <script src="/app.js?v=20261222f"></script>
   <script src="/protect.js?v=1" defer></script>
