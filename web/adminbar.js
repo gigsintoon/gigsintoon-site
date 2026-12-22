@@ -4,7 +4,7 @@
   // Tidied 16 Dec 2026: the three stats pages sit under one "Stats" menu so the bar fits on one line
   const LINKS = [
     ['Release list', '/admin'], ['Add', [['Release', '/admin/add'], ['Gig tonight', '/admin/tonight'], ['Upcoming gig', '/admin/tonight?upcoming=1']]], ['Messages', '/admin/messages'], ['To do', '/admin/todo'],
-    ['Stats', [['Visitors', '/admin/visitors'], ['Gig gaps', '/admin/gaps'], ['Followers', '/admin/followers'], ['Social stats', '/admin/social']]], ['Settings', '/admin/settings']
+    ['Stats', [['Visitors', '/admin/visitors'], ['Gig gaps', '/admin/gaps'], ['Followers', '/admin/followers'], ['Social stats', '/admin/social'], ["Followers' favourites", '/?page=followers']]], ['Settings', '/admin/settings']
   ];
   const here = location.pathname.replace(/\.html$/, '').replace(/^\/(add|messages|todo|visitors|settings|gaps)$/, '/admin/$1').replace(/\/$/, '') || '/';
   window.adminBarHtml = function (extra = '') {
