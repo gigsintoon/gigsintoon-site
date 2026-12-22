@@ -53,7 +53,7 @@ function showDone(id, future, head, support) {
     (future ? ' It shows in the “Coming up” box on the home page until the day. On the night, add photos and a line about it.' : ` Saved as gig ${id}. Tell Claude “post tonight's gig” when you're ready.`);
   $('gdoneView').href = future ? '/' : `/gig/${id}`;
   $('gdoneView').textContent = future ? 'See “Coming up” on the home page' : 'View the gig';
-  form.hidden = true; $('gdone').hidden = false; window.scrollTo(0, 0);
+  form.hidden = true; form.style.display = 'none'; $('help') && ($('help').hidden = true); $('gdone').hidden = false; window.scrollTo(0, 0);
 }
 form.addEventListener('submit', async e => {
   e.preventDefault();

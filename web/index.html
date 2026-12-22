@@ -22,25 +22,28 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <meta name="theme-color" content="#111214">
-  <link rel="stylesheet" href="/styles.css?v=20261222i">
+  <link rel="stylesheet" href="/styles.css?v=20261222j">
 </head>
 <body>
   <a class="skip" href="#main">Skip to the releases</a>
   <header class="top">
     <div class="wrap bar">
       <a class="brand" href="/">Gigs in <span>toon</span></a>
-      <nav class="nav">
-        <a id="navDay" data-nav="dayView" href="/">On this day</a>
-        <a id="navFav" data-nav="favView" href="/?page=favourites">Favourites</a>
-        <a id="navLoved" data-nav="lovedView" href="/?page=followers">Followers' favourites</a>
-        <a id="navWeek" data-nav="weekView" href="/?page=week">This week</a>
-        <a id="navUpcoming" data-nav="upcomingView" href="/?page=upcoming">Upcoming gigs</a>
-        <a id="navStats" data-nav="statsView" href="/?page=stats">Stats</a>
-        <a id="navGuess" data-nav="guessView" href="/?page=guess">Guess the cover</a>
-        <a id="navVote" data-nav="voteView" href="/?page=vote">Weekly vote</a>
-        <a id="navAoty" data-nav="aotyView" href="/?page=aoty">Albums of 2026</a>
-        <a href="/about">About</a>
-        <a href="/contact">Contact</a>
+      <nav class="nav nav2">
+        <div class="navrow"><span class="navlbl">Gigs &amp; releases</span>
+          <a id="navDay" data-nav="dayView" href="/">On this day</a>
+          <a id="navWeek" data-nav="weekView" href="/?page=week">This week</a>
+          <a id="navFav" data-nav="favView" href="/?page=favourites">Favourites</a>
+          <a id="navUpcoming" data-nav="upcomingView" href="/?page=upcoming">Upcoming gigs</a>
+          <a id="navStats" data-nav="statsView" href="/?page=stats">Stats</a>
+          <a href="/about">About</a>
+        </div>
+        <div class="navrow"><span class="navlbl">Games &amp; polls</span>
+          <a id="navGuess" data-nav="guessView" href="/?page=guess">Guess the cover</a>
+          <a id="navVote" data-nav="voteView" href="/?page=vote">Weekly vote</a>
+          <a id="navAoty" data-nav="aotyView" href="/?page=aoty">Albums of 2026</a>
+          <a id="navLoved" data-nav="lovedView" href="/?page=followers">Followers' favourites</a>
+        </div>
       </nav>
       <form id="searchForm" class="search" role="search" hidden style="display:none"><!-- band search switched off for now (Nov 2026) to keep database wake-ups down -->
         <input id="searchBox" type="search" placeholder="Search bands…" autocomplete="off" aria-label="Search bands">
@@ -63,7 +66,6 @@
         <a id="aotyBanner" class="votebanner" href="/?page=aoty" hidden></a>
         <a id="voteBanner" class="votebanner" href="/?page=vote" hidden></a>
       </div>
-      <div id="comingUp" class="comingup" hidden></div>
       <div class="daynav">
         <button id="prevDay" aria-label="Previous day">‹</button>
         <h1 id="dayTitle">On this day</h1>
@@ -172,7 +174,7 @@
 
   <footer class="foot"><div class="wrap">
     <span>© <span id="yr">2026</span> Gigs in toon</span>
-    <a href="/about">About</a><a href="/privacy">Privacy &amp; cookies</a>
+    <a href="/about">About</a><a href="/contact">Contact</a><a href="/privacy">Privacy &amp; cookies</a>
     <a href="https://x.com/gigsintoon" rel="noopener">X</a><a href="https://www.instagram.com/gigsintoon" rel="noopener">Instagram</a><a href="https://bsky.app/profile/gigsintoon.bsky.social" rel="noopener">Bluesky</a><a href="https://www.youtube.com/@michaelboyle3064" rel="noopener">YouTube</a>
   </div></footer>
   <script src="/adminbar.js?v=20261222c"></script>
@@ -180,7 +182,7 @@
   <script src="/app-pages.js?v=20261222f"></script>
   <script src="/app-games.js?v=20261222b"></script>
   <script src="/app-search.js?v=20261207d"></script>
-  <script src="/app-vote.js?v=20261222i"></script>
+  <script src="/app-vote.js?v=20261222j"></script>
   <script src="/app-aoty.js?v=20261207c"></script>
   <script src="/app.js?v=20261222f"></script>
   <script src="/protect.js?v=1" defer></script>
