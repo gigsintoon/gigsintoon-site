@@ -112,6 +112,12 @@ function errorsBlock(list, when) {
   return head + `<p class="muted small">Ask Claude to look into any that keep happening.</p><ol>${list.map(e =>
     `<li><code>${esc(e.msg)}</code> <span class="muted">– ${e.count}×${e.src ? ' · ' + esc(e.src) + (e.line ? ':' + e.line : '') : ''} · page ${esc(e.page || '?')} · ${esc((e.browsers || []).join(', '))}</span></li>`).join('')}</ol>`;
 }
+// Automated / no-interaction loads (from 22 Dec 2026): kept out of the visitor numbers above, shown here so nothing is hidden
+function autoBlock(v, when) {
+  if (!v.auto) return '';
+  const pl = (v.autoPlaces || []).slice(0, 5).map(p => `${esc(p.Place)} ${p.Views}`).join(' · ');
+  return `<h3>Automated / no interaction ${esc(when)}</h3><p><b>${v.auto}</b> page loads where nobody scrolled, tapped, typed or stayed on the page, so they're not counted as visits above.${pl ? `<br><span class="muted small">Mostly from: ${pl}</span>` : ''}</p>`;
+}
 async function loadVisits(days = 30, attempt = 1) {
   $('visitBody').textContent = attempt > 1 ? 'Still loading – the database was asleep, waking it up…' : 'Loading…';
   try {
@@ -145,6 +151,7 @@ async function loadVisits(days = 30, attempt = 1) {
       ? `${tiles}
          <h3>Visits in the last 7 days</h3>${week7(v.last7 || [])}
          ${today ? '' : `<h3>Visits every day in this period</h3><div class="vbars">${bars}</div>`}
+         ${autoBlock(v, today ? when : 'in this period')}
          ${hoursBlock(v.hours, today ? when : 'in this period')}
          ${guessBlock(v.guess, today, when)}
          <div id="voteStats"></div>

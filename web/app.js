@@ -86,7 +86,27 @@ function countPage() {
   const path = viewPath();
   if (noCount || lastCounted === null || path === lastCounted) return;
   lastCounted = path;
-  try { fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ path, next: 1 }) }).catch(() => {}); } catch { /* ignore */ }
+  whenHuman(() => { try { fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ path, next: 1 }) }).catch(() => {}); } catch { /* ignore */ } });
+}
+// Only count a visit once a person shows up (22 Dec 2026): a scroll, tap, key, mouse move, or 10 seconds with the page on screen.
+// Automated browsers that pretend to be normal ones open a page and vanish; those are sent as "automated" when the page closes,
+// so the visitors page can show them separately instead of mixing them in with real people.
+let human = false, waiting = [], pendingVisit = null;
+function markHuman() {
+  if (human) return;
+  human = true; pendingVisit = null;
+  waiting.splice(0).forEach(f => { try { f(); } catch { /* ignore */ } });
+}
+function whenHuman(fn) { if (human) fn(); else waiting.push(fn); }
+if (!noCount) {
+  ['pointermove', 'pointerdown', 'touchstart', 'keydown', 'wheel'].forEach(e => addEventListener(e, markHuman, { passive: true, capture: true }));
+  let shown = 0;
+  const tick = setInterval(() => { if (human) return clearInterval(tick); if (document.visibilityState === 'visible' && document.hasFocus()) { shown += 1; if (shown >= 10) markHuman(); } }, 1000);
+  addEventListener('pagehide', () => {
+    if (human || !pendingVisit) return;
+    try { navigator.sendBeacon('/api/hit', new Blob([JSON.stringify({ auto: 1, tz: pendingVisit.tz })], { type: 'application/json' })); } catch { /* ignore */ }
+    pendingVisit = null;
+  });
 }
 function countVisit(as) {
   if (noCount) return;
@@ -97,9 +117,11 @@ function countVisit(as) {
     let land = null;
     try { land = JSON.parse(sessionStorage.getItem('landing') || 'null'); sessionStorage.removeItem('landing'); } catch { land = null; }
     if (!land || !/^\/(day|gig|band)\/[\w-]{1,10}$/.test(land.p || '') || Date.now() - (land.t || 0) > 60000) land = null;
-    fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
-      body: JSON.stringify({ path: as || (land && land.p) || viewPath(), ref: viaDomain ? 'https://' + viaDomain + '/' : land ? land.r : document.referrer,
-        tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || '') }) }).catch(() => {}); // a blocked or dropped count is fine – don't report it as a fault
+    const body = { path: as || (land && land.p) || viewPath(), ref: viaDomain ? 'https://' + viaDomain + '/' : land ? land.r : document.referrer,
+      tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || '') };
+    if (!human) pendingVisit = body;
+    whenHuman(() => fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+      body: JSON.stringify(body) }).catch(() => {})); // a blocked or dropped count is fine – don't report it as a fault
   } catch { /* ignore */ }
 }
 

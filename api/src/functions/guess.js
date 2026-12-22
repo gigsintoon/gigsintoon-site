@@ -1,6 +1,6 @@
 const { app } = require('@azure/functions');
 const {
-  json, fail, store, isOwner, prelaunch, prelaunchResponse, crypto, cat, fc, S, sharp, fetchImage, blurred, ukWeek, ukDay, DAILY_FROM, guessPeriod, ukHour, dayBefore, puzzleFor, isRight, signTok, readTok, cleanName, BAD_NAME, boardTop, tallyFor, bumpTally, scoresFor, addScore, removeScore, resetDay, puzzleCached, thumbCache, MEDIA_PREFIX
+  json, fail, store, isOwner, overLimit, prelaunch, prelaunchResponse, crypto, cat, fc, S, sharp, fetchImage, blurred, ukWeek, ukDay, DAILY_FROM, guessPeriod, ukHour, dayBefore, puzzleFor, isRight, signTok, readTok, cleanName, BAD_NAME, boardTop, tallyFor, bumpTally, scoresFor, addScore, removeScore, resetDay, puzzleCached, thumbCache, MEDIA_PREFIX
 } = require('../shared-releases');
 
 app.http('guess', {
@@ -35,6 +35,8 @@ app.http('guess', {
       let tally = await tallyFor(week);
       if (request.method === 'POST') {
         const b = await request.json().catch(() => ({}));
+        // A person makes a handful of guesses; hundreds from one connection is someone trying every answer (22 Dec 2026)
+        if (!isOwner(request) && await overLimit(request, 'guess', 60)) return json({ ok: false, error: "That's a lot of guesses – have a breather and try again later!" }, 429);
         if (b.resetTally && isOwner(request)) { await resetDay(week); return json({ ok: true }); }
         if (b.board) {
           if (b.remove && isOwner(request)) {
