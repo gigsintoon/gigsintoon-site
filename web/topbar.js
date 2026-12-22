@@ -3,7 +3,7 @@
   const bar = document.querySelector('header.top .wrap.bar');
   if (!bar) return;
   const here = location.pathname.replace(/\.html$/, '').replace(/\/$/, '');
-  const links = [['On this day', '/'], ['Favourites', '/?page=favourites'], ['Followers\' favourites', '/?page=followers'], ['This week', '/?page=week'], ['Stats', '/?page=stats'],
+  const links = [['On this day', '/'], ['Favourites', '/?page=favourites'], ['Followers\' favourites', '/?page=followers'], ['This week', '/?page=week'], ['Upcoming gigs', '/?page=upcoming'], ['Stats', '/?page=stats'],
                  ['Guess the cover', '/?page=guess'], ['Weekly vote', '/?page=vote'], ['Albums of 2026', '/?page=aoty'], ['About', '/about'], ['Contact', '/contact']];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   bar.innerHTML = `<a class="brand" href="/">Gigs in <span>toon</span></a>
