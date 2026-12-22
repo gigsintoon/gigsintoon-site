@@ -122,7 +122,7 @@ async function mineList(albums) {
   return list.map((x, i) => {
     const a = (x.id && albums.find(b => b.id === Number(x.id))) || byKey.get(keyOf(x.artist, x.title));
     return { rank: i + 1, artist: a ? a.artist : x.artist, title: a ? a.title : x.title, cover: x.cover || (a && a.cover) || null,
-             id: a ? a.id : null, bandId: a ? a.bandId : null, note: x.note || '' };
+             id: a ? a.id : null, bandId: a ? a.bandId : null, note: x.note || '', key: keyOf(x.artist, x.title) };
   });
 }
 
@@ -168,13 +168,20 @@ app.http('aoty', {
       }
 
       const showResults = resultsOut || (owner && request.query.get('results') === '1');
-      let results = null, voters = null, michael = null;
+      let results = null, voters = null, michael = null, singles = 0;
       const rows = (showResults || owner) ? await store.rows(T, P) : null;
       if (showResults) {
         const t = await tally(albums, rows);
         voters = t.voters;
-        results = t.list.filter(x => owner || !x.hidden).slice(0, owner ? 200 : 25);
+        // Readers' vote shows albums with 2+ nominations; the rest are counted as "one nomination each" (Dec 2026)
+        const shown = t.list.filter(x => owner || !x.hidden);
+        results = shown.filter(x => x.votes >= 2).slice(0, owner ? 200 : 25);
+        singles = shown.filter(x => x.votes < 2).length;
         michael = await mineList(albums);
+        // mark Michael's albums that readers nominated too (any number of nominations, not hidden)
+        const readerKeys = new Map(t.list.filter(x => !x.hidden).map(x => [x.key, x.votes]));
+        const mid = new Map(t.list.filter(x => !x.hidden && x.id).map(x => [x.id, x.votes]));
+        michael = michael.map(m => ({ ...m, readers: readerKeys.get(m.key) || (m.id && mid.get(m.id)) || 0 }));
         if (!open && rows.some(r => r.rk.startsWith('ip-'))) for (const r of rows.filter(r => r.rk.startsWith('ip-'))) await store.del(T, P, r.rk).catch(() => {});
       } else if (owner) {
         voters = rows.filter(r => r.rk.startsWith('nom-')).length;
@@ -193,7 +200,7 @@ app.http('aoty', {
       }
       return json({
         year: YEAR, max: MAX, open, closesAt: closesAt.toISOString(), resultsAt: resultsAt.toISOString(), resultsOut, serverNow: now.toISOString(),
-        albums, token, mine, message, voters, picks, byDay, results, michael, owner
+        albums, token, mine, message, voters, picks, byDay, results, singles, michael, owner
       });
     } catch (err) {
       context.error(err);
