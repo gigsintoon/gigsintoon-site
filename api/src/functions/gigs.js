@@ -97,9 +97,11 @@ app.http('upcoming', {
       const gigs = [...s.gigsById.values()]
         .filter(g => g.Status === 'NotPosted' && String(fc.gigRow(s, g).GigDate).slice(0, 10) >= today)
         .map(g => { const r = fc.gigRow(s, g);
-          return { date: String(r.GigDate).slice(0, 10), bands: (s.gigBands.get(g.GigId) || []).map(x => (s.bands.get(x.BandId) || {}).Name).filter(Boolean),
-                   venue: r.Venue, tour: g.TourName || null }; })
-        .sort((a, b) => a.date < b.date ? -1 : 1).slice(0, 6);
+          const gb = s.gigBands.get(g.GigId) || [];
+          const pic = (s.imgGig.get(g.GigId) || []).find(i => i.Kind === 'Poster' || i.Kind === 'Ticket') || (s.imgGig.get(g.GigId) || [])[0];
+          return { id: g.GigId, date: String(r.GigDate).slice(0, 10), bands: gb.map(x => (s.bands.get(x.BandId) || {}).Name).filter(Boolean),
+                   bandIds: gb.map(x => x.BandId), venue: r.Venue, city: r.City || null, tour: g.TourName || null, poster: pic ? pic.PublicUrl : null }; })
+        .sort((a, b) => a.date < b.date ? -1 : 1).slice(0, request.query.get('all') ? 50 : 6);
       return { status: 200, jsonBody: { gigs }, headers: { 'Cache-Control': 'public, max-age=600' } };
     } catch (err) { return fail(context, err); }
   }

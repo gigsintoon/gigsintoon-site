@@ -219,7 +219,29 @@ document.addEventListener('keydown', e => {
     const gigs = (d && d.gigs) || [];
     if (!gigs.length) return;
     const fmt = s => new Date(s + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' });
-    box.innerHTML = `<h2>🎟️ Coming up</h2><ul>${gigs.map(g => `<li><span class="cudate">${esc(fmt(g.date))}</span> <b>${esc(g.bands[0] || '')}</b>${g.bands.length > 1 ? ' with ' + esc(g.bands.slice(1).join(', ')) : ''} <span class="cuwhere">· ${esc(g.venue || '')}</span></li>`).join('')}</ul>`;
+    box.innerHTML = `<h2>🎟️ Coming up</h2><ul>${gigs.map(g => `<li><span class="cudate">${esc(fmt(g.date))}</span> <b>${esc(g.bands[0] || '')}</b>${g.bands.length > 1 ? ' with ' + esc(g.bands.slice(1).join(', ')) : ''} <span class="cuwhere">· ${esc(g.venue || '')}</span></li>`).join('')}</ul><p class="small"><a href="/?page=upcoming">All upcoming gigs ›</a></p>`;
     box.hidden = false;
   } catch { /* nothing to show */ }
 })();
+
+// Upcoming gigs page (22 Dec 2026): every future gig Michael is going to, with the poster where there is one.
+async function showUpcoming() {
+  showOnly('upcomingView');
+  nav('/?page=upcoming');
+  setMeta('Upcoming gigs', "Gigs you'll find Gigs in toon at – come and say hello.");
+  const body = $('upcomingBody');
+  try {
+    const d = await (await fetch('/api/upcoming?all=1')).json();
+    const gigs = (d && d.gigs) || [];
+    if (!gigs.length) { body.innerHTML = '<p class="empty">Nothing booked just now – check back soon!</p>'; return; }
+    const today = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' }) + 'T12:00:00Z');
+    const fmt = s => new Date(s + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' });
+    const togo = s => { const n = Math.round((new Date(s + 'T12:00:00Z') - today) / 864e5); return n === 0 ? 'Tonight!' : n === 1 ? 'Tomorrow' : n < 14 ? `In ${n} days` : n < 60 ? `In ${Math.round(n / 7)} weeks` : `In ${Math.round(n / 30.4)} months`; };
+    body.innerHTML = `<div class="upgigs">${gigs.map(g => `<article class="upgig">
+      ${g.poster ? `<img src="${esc(thumb(g.poster))}" alt="Poster for ${esc(g.bands.join(', '))}" loading="lazy">` : '<div class="upnopic">🎟️</div>'}
+      <div class="upinfo"><div class="update">${esc(fmt(g.date))} <span class="uptogo">${esc(togo(g.date))}</span></div>
+        <h2>${g.bands.map((b, i) => g.bandIds && g.bandIds[i] ? `<button class="artist" data-band="${g.bandIds[i]}">${esc(b)}</button>` : esc(b)).join(' <span class="muted">with</span> ')}</h2>
+        <div class="upwhere">${esc(g.venue || '')}${g.city ? ', ' + esc(g.city) : ''}${g.tour ? ` · <em>${esc(g.tour)}</em>` : ''}</div></div>
+    </article>`).join('')}</div>`;
+  } catch { body.innerHTML = '<p class="muted">Couldn\'t load the upcoming gigs just now.</p>'; }
+}
