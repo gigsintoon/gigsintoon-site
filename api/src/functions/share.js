@@ -64,6 +64,17 @@ async function cardFor(kind, key) {
       title: `${b.band.Name} – Gigs in toon`,
       description: bits.length ? `${b.band.Name} on Gigs in toon: ${list(bits)}, each on the day it happened.` : `${b.band.Name} on Gigs in toon.` };
   }
+  // Year pages (22 Dec 2026): /year/1997
+  if (kind === 'year' && /^\d{4}$/.test(key)) {
+    const target = `/?year=${key}`;
+    const y = await api(`/api/years/${key}`);
+    if (!y || !((y.releases || []).length + (y.gigs || []).length)) return { target };
+    const rel = y.releases || [], gigs = y.gigs || [], bits = [];
+    if (rel.length) bits.push(`${rel.length} release${rel.length === 1 ? '' : 's'}`);
+    if (gigs.length) bits.push(`${gigs.length} gig memor${gigs.length === 1 ? 'y' : 'ies'}`);
+    return { target, imageAlt: `Gigs in toon: music from ${key}`, title: `Music from ${key} – Gigs in toon`,
+      description: `What came out in ${key} from my collection – ${list(bits)} – each on the day it happened.` };
+  }
   return { target: '/' };
 }
 
@@ -293,7 +304,7 @@ app.http('share', {
     // The address the visitor (or crawler) asked for, e.g. https://www.gigsintoon.co.uk/gig/150
     let path = '';
     try { path = new URL(request.headers.get('x-ms-original-url') || '', BASE).pathname; } catch { }
-    if (!/^\/(gig|day|band)\/|^\/aoty\/?$/.test(path)) path = '/' + String(request.query.get('p') || '').replace(/^\/+/, '');
+    if (!/^\/(gig|day|band|year)\/|^\/aoty\/?$/.test(path)) path = '/' + String(request.query.get('p') || '').replace(/^\/+/, '');
     // Albums of the year (Dec 2026): /aoty -> the nominations page, with its own preview card
     if (/^\/aoty\/?$/.test(path)) {
       const a = await api('/api/aoty') || {};
@@ -304,9 +315,9 @@ app.http('share', {
       c.image = `${BASE}/api/card/aoty/open.jpg`; c.card = true; c.imageAlt = `Gigs in toon: What were your albums of ${y}? Nominate up to 5`;
       return { status: 200, body: page(c, BASE + '/aoty'), headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600' } };
     }
-    const m = /^\/(gig|day|band)\/([\w-]{1,10})\/?$/.exec(path);
+    const m = /^\/(gig|day|band|year)\/([\w-]{1,10})\/?$/.exec(path);
     const c = m ? await cardFor(m[1], m[2]) : { target: '/' };
-    if (m && c.title) { c.image = `${BASE}/api/card/${m[1]}/${m[2]}.jpg`; c.card = true; }   // branded preview picture
+    if (m && c.title && m[1] !== 'year') { c.image = `${BASE}/api/card/${m[1]}/${m[2]}.jpg`; c.card = true; }   // branded preview picture
     if (m && c.title) {
       const short = `/${m[1]}/${m[2]}`, html = await indexHtml();
       if (html) return { status: 200, body: request.method === 'HEAD' ? '' : fullPage(html, c, BASE + short, short),
