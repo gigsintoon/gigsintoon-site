@@ -44,8 +44,14 @@ app.http('nightlyUrls', {
       lists.bands.forEach(id => urls.add(`/api/bands/${id}`));
       lists.gigs.forEach(id => urls.add(`/api/gigs/${id}`));
       lists.years.forEach(y => urls.add(`/api/years/${y}`));
+      // Clear out the rate-limit counters (22 Dec 2026): they only matter for an hour, so anything over 2 days old goes
+      let tidied = 0;
+      try {
+        const cutoff = Date.now() - 2 * 86400000;
+        for (const r of await store.allRows('ratelimit')) if (r.timestamp && Date.parse(r.timestamp) < cutoff) { await store.del('ratelimit', r.pk, r.rk).catch(() => {}); tidied++; }
+      } catch (e) { context.warn('ratelimit tidy: ' + e.message); }
       await store.setCached('nightly-done', 'd', ukDay()).catch(() => {});
-      return json({ teasers: t.count, source: 'catalogue', urls: [...urls].filter(u => u && u.startsWith('/api/')) });
+      return json({ tidied, teasers: t.count, source: 'catalogue', urls: [...urls].filter(u => u && u.startsWith('/api/')) });
     } catch (err) { return fail(context, err); }
   }
 });
