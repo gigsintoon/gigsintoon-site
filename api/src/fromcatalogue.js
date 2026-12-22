@@ -227,7 +227,7 @@ function sitemapUrls(s) {
   const V = s.Releases.filter(r => r.Status !== 'DoNotPost' && d10(r.ReleaseDate) <= T.s);
   [...new Set(V.map(r => r.BandId))].sort((a, b) => a - b).forEach(id => urls.push(`/band/${id}`));
   s.Gigs.filter(g => g.Status === 'Posted').forEach(g => urls.push(`/gig/${g.GigId}`));
-  [...new Set(V.map(r => r.ReleaseYear))].sort((a, b) => a - b).forEach(y => urls.push(`/?year=${y}`));
+  [...new Set(V.map(r => r.ReleaseYear))].sort((a, b) => a - b).forEach(y => urls.push(`/year/${y}`));
   return urls;
 }
 

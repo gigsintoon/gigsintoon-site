@@ -17,6 +17,10 @@
       "rewrite": "/api/share"
     },
     {
+      "route": "/year/*",
+      "rewrite": "/api/share"
+    },
+    {
       "route": "/aoty",
       "rewrite": "/api/share"
     },

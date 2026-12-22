@@ -50,6 +50,7 @@ function canonicalPath() {
   if (/^\d{1,6}$/.test(p.get('gig') || '')) return '/gig/' + p.get('gig');
   if (/^\d{1,6}$/.test(p.get('band') || '')) return '/band/' + p.get('band');
   if (/^\d{2}-\d{2}$/.test(p.get('date') || '')) return '/day/' + p.get('date');
+  if (/^\d{4}$/.test(p.get('year') || '')) return '/year/' + p.get('year');
   return location.pathname + location.search;
 }
 function setMeta(title, desc) {

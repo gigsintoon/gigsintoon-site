@@ -21,10 +21,10 @@ const STATUS_LABEL = { NotPosted: 'Not posted', Drafted: 'Drafted', Posted: 'Pos
 
 let current = ukToday();
 let isAdmin = false;                                   // signed in as owner
-// Short links (/band/1343, /gig/112, /day/12-21) are now full pages with their own search-engine tags (21 Dec 2026).
+// Short links (/band/1343, /gig/112, /day/12-21, /year/1997 from 22 Dec 2026) are now full pages with their own search-engine tags (21 Dec 2026).
 // Switch the address to the usual form so the rest of the site works as before, and note the short link for the visit counter.
 (() => {
-  const m = /^\/(band|gig|day)\/([\w-]{1,10})\/?$/.exec(location.pathname);
+  const m = /^\/(band|gig|day|year)\/([\w-]{1,10})\/?$/.exec(location.pathname);
   if (!m) return;
   try { sessionStorage.setItem('landing', JSON.stringify({ p: `/${m[1]}/${m[2]}`, r: document.referrer, t: Date.now() })); } catch { /* ignore */ }
   const extra = location.search ? '&' + location.search.slice(1) : '';
