@@ -32,6 +32,7 @@
       <nav class="nav">
         <a id="navDay" data-nav="dayView" href="/">On this day</a>
         <a id="navFav" data-nav="favView" href="/?page=favourites">Favourites</a>
+        <a id="navLoved" data-nav="lovedView" href="/?page=followers">Followers' favourites</a>
         <a id="navWeek" data-nav="weekView" href="/?page=week">This week</a>
         <a id="navStats" data-nav="statsView" href="/?page=stats">Stats</a>
         <a id="navGuess" data-nav="guessView" href="/?page=guess">Guess the cover</a>
@@ -135,8 +136,13 @@
       <div id="aotyBody"><p class="muted">Loading…</p></div>
     </section>
 
-    <section id="favView" hidden>
+    <section id="lovedView" hidden>
+      <h1>Followers' favourites</h1>
+      <p class="muted">What everyone on Gigs in toon loves most – from the ❤️ on releases and the weekly vote.</p>
       <div id="lovedBox" class="lovedbox"></div>
+      <div id="favLeague"></div>
+    </section>
+    <section id="favView" hidden>
       <h1>My favourite albums</h1>
       <div id="favYears" class="years"></div>
       <div id="favBody"></div>
@@ -150,12 +156,12 @@
   </div></footer>
   <script src="/adminbar.js?v=20261222a"></script>
   <script src="/app-core.js?v=20261207e"></script>
-  <script src="/app-pages.js?v=20261222a"></script>
-  <script src="/app-games.js?v=20261222a"></script>
+  <script src="/app-pages.js?v=20261222b"></script>
+  <script src="/app-games.js?v=20261222b"></script>
   <script src="/app-search.js?v=20261207d"></script>
   <script src="/app-vote.js?v=20261207c"></script>
   <script src="/app-aoty.js?v=20261207c"></script>
-  <script src="/app.js?v=20261222a"></script>
+  <script src="/app.js?v=20261222b"></script>
   <script src="/protect.js?v=1" defer></script>
 </body>
 </html>

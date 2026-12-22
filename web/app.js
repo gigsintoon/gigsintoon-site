@@ -46,6 +46,7 @@ function route() {
   if (p.get('gig')) showGig(p.get('gig'));
   else if (p.get('band')) showBand(p.get('band'));
   else if (p.get('page') === 'favourites') showFavourites(p.get('year'));
+  else if (p.get('page') === 'followers') showFollowersFavs();   // followers' favourites page (Dec 2026)
   else if (p.get('page') === 'years' || p.get('year')) showYear(p.get('year'));
   else if (p.get('page') === 'stats') showStats();
   else if (p.get('page') === 'week') showWeek();

@@ -129,7 +129,6 @@ async function showFavourites(year) {
   nav(year ? `/?page=favourites&year=${year}` : '/?page=favourites');
   setMeta(year ? `Albums of the year ${year}` : 'Albums of the year', 'My favourite albums of each year, ranked.');
   $('favBody').innerHTML = '<p class="muted">Loading…</p>';
-  showLoved(lovedPeriod);
   try {
     const fav = await api('favourites');
     const upcoming = fav.upcoming;
@@ -158,6 +157,27 @@ async function showFavourites(year) {
     $('favBody').innerHTML = `<p class="muted">${esc(e.message)}</p>`;
   }
 }
+// Followers' favourites page (split from Favourites, 22 Dec 2026): most-loved releases and the weekly vote's top 10
+function showFollowersFavs() {
+  showOnly('lovedView');
+  nav('/?page=followers');
+  setMeta("Followers' favourites", 'The releases Gigs in toon followers love most, and the weekly vote winners board.');
+  showLoved(lovedPeriod);
+  loadFavLeague();
+}
+async function loadFavLeague() {
+  const box = $('favLeague'); if (!box) return;
+  try {
+    const r = await fetch('/api/vote?league=1', { headers: { Accept: 'application/json' } });
+    if (!r.ok) { box.innerHTML = ''; return; }
+    const rows = ((await r.json()).league || []).slice(0, 10);
+    box.innerHTML = rows.length ? `<h2>Weekly vote: top 10</h2><p class="muted">3 points for a win, 1 for a tie. <a href="/?page=vote">See the full winners board and this week's vote ›</a></p>
+      <ol class="loved">${rows.map((x, i) => `<li><span class="lrank">${i + 1}</span>
+        ${x.CoverUrl ? `<img src="${esc(thumb(x.CoverUrl))}" alt="" loading="lazy" width="64" height="64">` : '<div class="nocover"></div>'}
+        <div class="ltext"><button class="artist" data-band="${x.BandId}">${esc(x.Artist)}</button><div class="title">${esc(x.Title)}</div>
+        <div class="meta">${x.won} ${x.won === 1 ? 'win' : 'wins'} · ${x.points} ${x.points === 1 ? 'point' : 'points'} · ${x.votes} ${x.votes === 1 ? 'vote' : 'votes'}</div></div></li>`).join('')}</ol>` : '';
+  } catch { box.innerHTML = ''; }
+}
 // Followers' favourites: the releases with the most ❤️ (Dec 2026)
 let lovedPeriod = 'month';
 async function showLoved(period) {
@@ -165,7 +185,7 @@ async function showLoved(period) {
   const box = $('lovedBox'); if (!box) return;
   const tabs = [['month', 'This month'], ['year', 'This year'], ['all', 'All time']].map(([k, l]) =>
     `<button type="button" class="yearbtn${k === period ? ' on' : ''}" data-loved="${k}" aria-pressed="${k === period}">${l}</button>`).join('');
-  box.innerHTML = `<h2>Followers' favourites</h2><p class="muted">The releases you've loved most – tap ❤️ on any release to add yours.</p><div class="years">${tabs}</div><div id="lovedList"><p class="muted">Loading…</p></div>`;
+  box.innerHTML = `<h2>Most loved releases</h2><p class="muted">The releases you've loved most – tap ❤️ on any release to add yours.</p><div class="years">${tabs}</div><div id="lovedList"><p class="muted">Loading…</p></div>`;
   try {
     const d = await api('reacts/top?period=' + period);
     $('lovedList').innerHTML = d.list.length
