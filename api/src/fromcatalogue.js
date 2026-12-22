@@ -207,7 +207,8 @@ function stats(s) {
   const gt = { Gigs: posted.length, Venues: new Set(posted.map(g => ci(vnOf(s, g))).filter(x => x != null)).size };
   const topBands = sortBy(countTop(V, r => r.BandId, r => r.BandId).map(([id, e]) => ({ BandId: id, Name: s.bands.get(id).Name, N: e.N })), (a, b) => b.N - a.N, (a, b) => cmp(a.Name, b.Name)).slice(0, 50);
   const decades = sortBy(countTop(V, r => Math.floor(r.ReleaseYear / 10) * 10, () => 0).map(([k, e]) => ({ Decade: k, N: e.N })), (a, b) => a.Decade - b.Decade);
-  const types = sortBy(countTop(V, r => r.ReleaseType, r => r.ReleaseType).map(([k, e]) => ({ Type: k, N: e.N })), (a, b) => b.N - a.N);
+  const types = sortBy(countTop(V, r => r.ReleaseType === 'Reissue' ? 'Other' : r.ReleaseType, r => r.ReleaseType === 'Reissue' ? 'Other' : r.ReleaseType)   // 22 Dec 2026: no Reissue bar on Stats (counted under Other)
+  .map(([k, e]) => ({ Type: k, N: e.N })), (a, b) => b.N - a.N);
   const topYears = sortBy(countTop(V, r => r.ReleaseYear, () => 0).map(([k, e]) => ({ Year: k, N: e.N })), (a, b) => b.N - a.N).slice(0, 30);
   const gigYears = sortBy(countTop(posted, g => +d10(g.GigDate).slice(0, 4), () => 0).map(([k, e]) => ({ Year: k, N: e.N })), (a, b) => a.Year - b.Year);
   const venues = sortBy(countTop(posted.filter(g => { const v = s.venues.get(g.VenueId); return (v && v.Name != null) || g.VenueAsBilled != null; }), g => ci(vnOf(s, g)), g => vnOf(s, g))
