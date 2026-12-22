@@ -371,7 +371,13 @@ async function showVenue(name) {
     const v = await api(`venue?name=${encodeURIComponent(name)}`);
     $('venueTitle').textContent = v.venue;
     setMeta(`Gigs at ${v.venue}`, `Gig memories from ${v.venue}${v.city ? ', ' + v.city : ''}: ${v.gigs.length} gig${v.gigs.length === 1 ? '' : 's'} with photos and setlists.`);
+    // Photo strip from every gig here, newest first (22 Dec 2026); name cards for gigs without photos are left out
+    const pics = [];
+    for (const g of [...v.gigs].reverse()) for (const u of (g.Images || [])) if (!/\/gig%20cards\/|\/gig cards\//i.test(u)) pics.push({ u, alt: `${g.Bands || 'Gig'} at ${v.venue}, ${String(g.GigDate).slice(0, 4)}` });
+    const strip = pics.slice(0, 24);
+    window.__gigPics = strip.map(p => p.u);
     $('venueBody').innerHTML = `<p class="muted">${v.gigs.length} gig${v.gigs.length === 1 ? '' : 's'}${v.city ? ' · ' + esc(v.city) : ''} · still adding more</p>`
+      + (strip.length ? `<h2 class="vpics-h">Photos from ${esc(v.venue)}</h2><div class="vpics">${strip.map((p, n) => `<button class="pic" data-pic="${n}" aria-label="View larger"><img src="${esc(thumb(p.u, 320))}" alt="${esc(p.alt)}" loading="lazy"></button>`).join('')}</div>${pics.length > strip.length ? `<p class="muted small">Showing ${strip.length} of ${pics.length} photos – open a gig for the rest.</p>` : ''}<h2 class="vpics-h">Gigs</h2>` : '')
       + (v.gigs.map(gigCardDated).join('') || '<p class="empty">No gigs here yet.</p>');
   } catch (e) { $('venueBody').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
 }
