@@ -30,10 +30,10 @@ function shrink(file) {
   });
 }
 async function upload(path, blob) {
-  const l = await fetch('/api/manage/upload-link?path=' + encodeURIComponent(path), { method: 'POST' }).then(r => r.json());
-  if (!l.ok) throw new Error(l.error || 'No upload link');
-  const r = await fetch(l.uploadUrl, { method: 'PUT', headers: { 'x-ms-blob-type': 'BlockBlob', 'Content-Type': 'image/jpeg' }, body: blob });
-  if (r.status !== 201) throw new Error('Photo upload failed (' + r.status + ')');
+  // Sent through the site (22 Dec 2026) – the direct upload to storage was refused by the browser ("Failed to fetch")
+  const r = await fetch('/api/manage/upload?path=' + encodeURIComponent(path), { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.ok === false) throw new Error('Photo upload failed (' + (j.error || r.status) + ')');
   return path;
 }
 if (new URLSearchParams(location.search).get('upcoming')) {
@@ -55,7 +55,7 @@ form.addEventListener('submit', async e => {
     const files = [...form.photos.files], images = [];
     for (const [i, f] of files.entries()) {
       msg(`Uploading photo ${i + 1} of ${files.length}…`);
-      images.push({ kind: 'Photo', path: await upload(`${stem} ${i + 1}.jpg`, await shrink(f)) });
+      images.push({ kind: future ? 'Poster' : 'Photo', path: await upload(`${stem} ${i + 1}.jpg`, await shrink(f)) });
     }
     msg('Saving the gig…');
     const body = { date: form.date.value, bands: [head, ...support], venue: form.venue.value.trim(), city: form.city.value.trim(),
