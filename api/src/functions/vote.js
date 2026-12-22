@@ -257,6 +257,11 @@ app.http('vote', {
         open: now.open, closesAt: now.closesAt.toISOString(), nextOpens: now.nextOpens.toISOString(), serverNow: new Date().toISOString(),
         entries: list, handles, token, voted, message,
         results: t ? t.results : null, total: t ? t.total : null, winners: t && !now.open ? t.winners : null,
+        // owner: votes cast today and yesterday (UK days) for each entry, from the voters' timestamps (22 Dec 2026)
+        byDay: owner && t ? (() => { const ukd = x => new Date(x).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+          const td = ukd(Date.now()), yd = ukd(Date.now() - 864e5), out = { today: {}, yesterday: {} };
+          for (const r of t.rows) if (r.rk.startsWith('voter-') && r.At) { const d = ukd(r.At), k = d === td ? 'today' : d === yd ? 'yesterday' : null; if (k) out[k][r.Choice] = (out[k][r.Choice] || 0) + 1; }
+          return out; })() : null,
         live: await isLive()
       });
     } catch (err) {
