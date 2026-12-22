@@ -154,9 +154,11 @@ async function showGig(id) {
       ${sets ? `<h2>Setlist</h2><div class="sets">${sets}</div>` : ''}
       ${isAdmin && !asVisitor && g.SetlistNote ? `<p class="meta">📝 Setlist note (only you see this): ${esc(g.SetlistNote)}</p>` : ''}
       ${g.SetlistUrl && sets ? `<p class="meta">Setlist from <a href="${esc(g.SetlistUrl)}" target="_blank" rel="noopener">setlist.fm</a></p>` : ''}
+      <p class="morebtn"><button type="button" class="btn ghost" id="gigSurprise">🎲 Surprise me with something from the collection</button></p>
       <section class="memories" id="memBox"><h2>Memories from the night</h2><div id="memList" class="muted">Loading…</div>
         <p><button type="button" class="btn" id="memOpen">Share your memory</button></p><div id="memForm" hidden></div></section>`;
     $('addPics')?.addEventListener('change', e => addGigPhotos(g, [...e.target.files]));
+    $('gigSurprise')?.addEventListener('click', () => showSurprise('button'));
     loadMemories(g.GigId);
     gigLd(g, when);
     // Owner: edit the write-up in place (saved straight away; the gig's day is rebuilt so visitors see it)
