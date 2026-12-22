@@ -81,3 +81,26 @@ app.http('manageGaps', {
     } catch (err) { return fail(context, err); }
   }
 });
+
+// GET /api/upcoming -> gigs Michael is going to: saved with a date of today or later and status NotPosted (so they stay
+// hidden everywhere else), soonest first (22 Dec 2026). Shown as "Coming up" on the home page; after the night, set the
+// gig to Posted (with photos/write-up) and it becomes a normal gig memory.
+app.http('upcoming', {
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  route: 'upcoming',
+  handler: async (request, context) => {
+    if (prelaunch(request)) return prelaunchResponse();
+    try {
+      const s = await cat.load();
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+      const gigs = [...s.gigsById.values()]
+        .filter(g => g.Status === 'NotPosted' && String(fc.gigRow(s, g).GigDate).slice(0, 10) >= today)
+        .map(g => { const r = fc.gigRow(s, g);
+          return { date: String(r.GigDate).slice(0, 10), bands: (s.gigBands.get(g.GigId) || []).map(x => (s.bands.get(x.BandId) || {}).Name).filter(Boolean),
+                   venue: r.Venue, tour: g.TourName || null }; })
+        .sort((a, b) => a.date < b.date ? -1 : 1).slice(0, 6);
+      return { status: 200, jsonBody: { gigs }, headers: { 'Cache-Control': 'public, max-age=600' } };
+    } catch (err) { return fail(context, err); }
+  }
+});

@@ -209,3 +209,17 @@ document.addEventListener('keydown', e => {
     b.addEventListener('click', e => { if (!e.ctrlKey && !e.metaKey) { e.preventDefault(); showVote(); } });
   } catch { /* no banner */ } finally { bannerDone(); }
 })();
+
+// Coming up (22 Dec 2026): gigs Michael is going to, from /api/upcoming. Hidden when there are none.
+(async () => {
+  const box = document.getElementById('comingUp');
+  if (!box) return;
+  try {
+    const d = await (await fetch('/api/upcoming')).json();
+    const gigs = (d && d.gigs) || [];
+    if (!gigs.length) return;
+    const fmt = s => new Date(s + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' });
+    box.innerHTML = `<h2>🎟️ Coming up</h2><ul>${gigs.map(g => `<li><span class="cudate">${esc(fmt(g.date))}</span> <b>${esc(g.bands[0] || '')}</b>${g.bands.length > 1 ? ' with ' + esc(g.bands.slice(1).join(', ')) : ''} <span class="cuwhere">· ${esc(g.venue || '')}</span></li>`).join('')}</ul>`;
+    box.hidden = false;
+  } catch { /* nothing to show */ }
+})();
