@@ -185,8 +185,9 @@ app.http('report', {
       if (!want || want.length !== got.length || !crypto.timingSafeEqual(want, got)) return json({ error: 'Not allowed.' }, 403);
       let visits = null;
       try {
-        const { byDay, pages, refs, clicks } = await visitData(8, 10);
-        visits = { byDay, pages, refs, buttonPresses: clicks };
+        const { byDay, pages, refs, clicks, visits: realVisits, auto, autoPlaces } = await visitData(8, 10);
+        // realVisits = visits where a person showed up; automatedLoads = pages opened with no sign of a person (from 22 Dec 2026)
+        visits = { byDay, pages, refs, buttonPresses: clicks, realVisits, automatedLoads: auto, automatedFrom: autoPlaces };
       } catch { visits = { unavailable: 'Visitor counts could not be read.' }; }
       const { messages, todos, additions, counts } = await S.reportData();
       let gday = ukDay(), guess = { tries: 0, correct: 0, days: 0 };
@@ -203,10 +204,21 @@ app.http('report', {
         taps = { week, loves: sum('rel'), iWasThere: sum('gig'), topLoved: all.filter(x => x.kind === 'rel').slice(0, 3),
                  topGigs: all.filter(x => x.kind === 'gig').slice(0, 3) };
       } catch (e) { taps = { unavailable: e.message }; }
+      // Gig gaps (22 Dec 2026): how many public gigs still need photos, a setlist, a playlist or a write-up
+      let gigGaps = null;
+      try {
+        const s = await require('../catalogue').load();
+        const gs = [...s.gigsById.values()].filter(g => g.Status === 'Posted');
+        const photos = g => (s.imgGig.get(g.GigId) || []).filter(i => !/^gig cards\//i.test(i.BlobPath || '')).length;
+        const hasSet = g => { try { return JSON.parse(g.SetlistJson || '[]').some(x => (x.songs || []).length); } catch { return false; } };
+        gigGaps = { gigs: gs.length, noPictures: gs.filter(g => photos(g) === 0).length, onePicture: gs.filter(g => photos(g) === 1).length,
+                    noSetlistNotChecked: gs.filter(g => !hasSet(g) && !g.SetlistNote).length, setlistNoPlaylist: gs.filter(g => hasSet(g) && !g.PlaylistUrl).length,
+                    noWriteUp: gs.filter(g => !String(g.WriteUp || '').trim()).length, page: 'https://www.gigsintoon.co.uk/admin/gaps' };
+      } catch (e) { gigGaps = { unavailable: e.message }; }
       let browserErrors = null, memoriesWaiting = null;
       try { const ds = []; let d = ukDay(); for (let i = 0; i < 7; i++) { d = dayBefore(d); ds.unshift(d); } browserErrors = (await errorLog(ds)).slice(0, 10); } catch (e) { browserErrors = { unavailable: e.message }; }
       try { const m = await store.get('meta', 'memories', 'pending'); memoriesWaiting = Math.max(0, m ? Number(m.N) || 0 : 0); } catch { /* leave out */ }
-      return json({ generated: new Date().toISOString(), visits, unreadMessages: messages, openTodos: todos, siteAdditionsWaiting: additions, guessTheCover: { week, ...guess }, taps, browserErrors, memoriesWaiting, counts });
+      return json({ generated: new Date().toISOString(), visits, unreadMessages: messages, openTodos: todos, siteAdditionsWaiting: additions, guessTheCover: { week, ...guess }, taps, gigGaps, browserErrors, memoriesWaiting, counts });
     } catch (err) { return fail(context, err); }
   }
 });
