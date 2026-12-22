@@ -36,12 +36,19 @@ async function upload(path, blob) {
   if (r.status !== 201) throw new Error('Photo upload failed (' + r.status + ')');
   return path;
 }
+if (new URLSearchParams(location.search).get('upcoming')) {
+  const h = document.querySelector('h1'); if (h) h.textContent = '📅 Upcoming gig';
+  const p = document.querySelector('.help'); if (p) p.textContent = 'Add a gig you\'re going to. It shows in the "Coming up" box on the home page until the day; then add photos and a line about the night.';
+}
 form.addEventListener('submit', async e => {
   e.preventDefault();
   const btn = form.querySelector('button'); btn.disabled = true;
   const msg = t => { $('gmsg').textContent = t; };
   try {
     const d = new Date(form.date.value + 'T12:00:00');
+    // A gig in the future (22 Dec 2026): saved as an upcoming gig for the "Coming up" box – no write-up needed, nothing to post yet
+    const future = form.date.value > new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+    if (!future && !form.writeUp.value.trim()) throw new Error('Add a line about the night');
     const head = form.headliner.value.trim();
     const support = form.support.value.split(',').map(x => x.trim()).filter(Boolean);
     const stem = `gig photos/${MON[d.getMonth()]} ${d.getDate()} ${d.getFullYear()} ${head.replace(/[\\/:*?"<>|]/g, '')}`;
@@ -55,6 +62,7 @@ form.addEventListener('submit', async e => {
                    tour: form.tour.value.trim() || null, status: 'NotPosted', writeUp: form.writeUp.value.trim(), images };
     const g = await fetch('/api/manage/gig', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
     if (!g.gigId) throw new Error(g.error || 'The gig was not saved');
+    if (future) { msg(`Saved as upcoming gig ${g.gigId} – it shows in "Coming up" on the home page. Add photos and a line about the night on the day.`); btn.disabled = false; return; }
     // Leave a note for Claude to post it
     await fetch('/api/manage/todos', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'add', owner: 'Claude', title: `Post tonight's gig: ${[head, ...support].join(' / ')} (gig ${g.gigId})`,
