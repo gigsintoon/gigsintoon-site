@@ -245,3 +245,22 @@ async function showUpcoming() {
     </article>`).join('')}</div>`;
   } catch { body.innerHTML = '<p class="muted">Couldn\'t load the upcoming gigs just now.</p>'; }
 }
+
+// Recommend a gig (22 Dec 2026): goes to Michael's Messages (via the contact form API, topic "Gig recommendation").
+document.addEventListener('submit', async e => {
+  const f = e.target; if (!f || f.id !== 'recForm') return;
+  e.preventDefault();
+  const btn = f.querySelector('button'), msg = $('recMsg');
+  const v = k => (f[k].value || '').trim();
+  if (!v('band')) { msg.textContent = 'Please say who is playing.'; return; }
+  const when = v('date') ? new Date(v('date') + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : 'date not given';
+  const message = `Gig recommendation\nBand(s): ${v('band')}\nDate: ${when}\nVenue: ${v('venue') || 'not given'}${v('link') ? '\nLink: ' + v('link') : ''}${v('why') ? '\n\nWhy: ' + v('why') : ''}`;
+  btn.disabled = true; msg.textContent = 'Sending…';
+  try {
+    const r = await fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: v('name'), topic: 'Gig recommendation', message, website: v('website') }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.ok === false) throw new Error(d.error || 'Something went wrong – please try again.');
+    f.reset(); msg.textContent = '✅ Thanks! Got it – I\'ll take a look. You might just see me there!';
+  } catch (err) { msg.textContent = '⚠️ ' + err.message; }
+  btn.disabled = false;
+});
