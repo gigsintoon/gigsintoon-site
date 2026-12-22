@@ -1,3 +1,5 @@
+// Only real Deezer playlist links are shown (a failed playlist create once saved "[object Object]", 22 Dec 2026)
+const okPl = u => (typeof u === 'string' && /^https:\/\/www\.deezer\.com\/playlist\/\d+$/.test(u)) ? u : null;
 // Moving off SQL, step 2: the public pages' answers worked out from the storage copy (see catalogue.js).
 // Each function here gives exactly what the matching SQL in functions/*.js gives (same fields, same rules
 // for what visitors can see, same order); GET /api/manage/compare checks that, page by page.
@@ -91,7 +93,7 @@ function onThisDay(s, month, day, all) {
   const gigs = sortBy((s.gigsByMD.get(month + '-' + day) || []).filter(g => all || g.Status === 'Posted').map(g => {
     const imgs = s.imgGig.get(g.GigId) || [];
     return { GigId: g.GigId, GigYear: +d10(g.GigDate).slice(0, 4), GigDate: g.GigDate, TourName: g.TourName, WriteUp: g.WriteUp, Status: g.Status,
-             Venue: venueOf(s, g), Bands: billOf(s, g), ImageUrl: firstImg(imgs), ImageCount: imgs.length, Images: imgs.map(i => i.PublicUrl), PlaylistUrl: g.PlaylistUrl };
+             Venue: venueOf(s, g), Bands: billOf(s, g), ImageUrl: firstImg(imgs), ImageCount: imgs.length, Images: imgs.map(i => i.PublicUrl), PlaylistUrl: okPl(g.PlaylistUrl) };
   }), (a, b) => cmp(d10(b.GigDate), d10(a.GigDate)));
   let gigTeasers = [];
   if (!all && !mdReached(month, day, T)) {
@@ -265,7 +267,7 @@ function gig(s, id, all) {
   if (!g0 || (!all && g0.Status !== 'Posted')) return null;
   const v = s.venues.get(g0.VenueId) || {};
   const g = { GigId: g0.GigId, GigDate: g0.GigDate, GigYear: +d10(g0.GigDate).slice(0, 4), TourName: g0.TourName, WriteUp: g0.WriteUp, Status: g0.Status,
-              Venue: venueOf(s, g0), City: v.City ?? null, SetlistUrl: g0.SetlistUrl, PlaylistUrl: g0.PlaylistUrl, SetlistNote: g0.SetlistNote || null };
+              Venue: venueOf(s, g0), City: v.City ?? null, SetlistUrl: g0.SetlistUrl, PlaylistUrl: okPl(g0.PlaylistUrl), SetlistNote: g0.SetlistNote || null };
   g.Setlist = JSON.parse(g0.SetlistJson || '[]');
   g.Bands = (s.gigBands.get(id) || []).map(x => ({ BandId: x.BandId, Name: (s.bands.get(x.BandId) || {}).Name, Billing: x.Billing }));
   // A description for every picture (22 Dec 2026): screen readers and image search get "Band + Support at Venue, 12 October 2024"
