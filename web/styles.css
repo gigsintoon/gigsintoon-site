@@ -436,3 +436,4 @@ body.noscroll{overflow:hidden}
 .vpics img{width:100%;height:100%;object-fit:cover;display:block}
 .vpics-h{font-size:18px;margin:18px 0 6px}
 .aotyalso{display:inline-block;font-size:.8rem;font-weight:600;color:var(--green);margin-top:2px}
+.tdone{margin:18px 0}.tdone h2{margin:0 0 8px}.tdonelinks{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.tdonelinks .btn{text-decoration:none}

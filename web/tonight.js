@@ -4,7 +4,9 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const form = $('gform');
-form.date.value = new Date().toLocaleDateString('en-CA');
+const UPCOMING = !!new URLSearchParams(location.search).get('upcoming');
+// Gig tonight fills in today; Upcoming gig leaves the date for you to pick (22 Dec 2026)
+if (!UPCOMING) form.date.value = new Date().toLocaleDateString('en-CA');
 // Suggestions for band and venue names, so they match what's already on the site
 fetch('/api/stats').then(r => r.json()).then(s => {
   $('venueList').innerHTML = (s.venues || []).map(v => `<option value="${esc(v.Venue.replace(/,.*$/, ''))}">`).join('');
@@ -38,7 +40,20 @@ async function upload(path, blob) {
 }
 if (new URLSearchParams(location.search).get('upcoming')) {
   const h = document.querySelector('h1'); if (h) h.textContent = '📅 Upcoming gig';
+  const lw = form.writeUp.closest('label'); if (lw) lw.firstChild.textContent = 'A line about the gig (optional) ';
+  const lp = form.photos.closest('label'); if (lp) lp.firstChild.textContent = 'Poster or ticket (optional) ';
   const p = document.querySelector('.help'); if (p) p.textContent = 'Add a gig you\'re going to. It shows in the "Coming up" box on the home page until the day; then add photos and a line about the night.';
+}
+// After saving: hide the form and show what was saved, with links to add another (22 Dec 2026)
+function showDone(id, future, head, support) {
+  const d = new Date(form.date.value + 'T12:00:00');
+  const when = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+  $('gdoneTitle').textContent = future ? '✅ Upcoming gig saved' : '✅ Gig saved';
+  $('gdoneText').textContent = `${[head, ...support].join(' / ')} – ${form.venue.value.trim()}, ${when}.` +
+    (future ? ' It shows in the “Coming up” box on the home page until the day. On the night, add photos and a line about it.' : ` Saved as gig ${id}. Tell Claude “post tonight's gig” when you're ready.`);
+  $('gdoneView').href = future ? '/' : `/gig/${id}`;
+  $('gdoneView').textContent = future ? 'See “Coming up” on the home page' : 'View the gig';
+  form.hidden = true; $('gdone').hidden = false; window.scrollTo(0, 0);
 }
 form.addEventListener('submit', async e => {
   e.preventDefault();
@@ -62,12 +77,12 @@ form.addEventListener('submit', async e => {
                    tour: form.tour.value.trim() || null, status: 'NotPosted', writeUp: form.writeUp.value.trim(), images };
     const g = await fetch('/api/manage/gig', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
     if (!g.gigId) throw new Error(g.error || 'The gig was not saved');
-    if (future) { msg(`Saved as upcoming gig ${g.gigId} – it shows in "Coming up" on the home page. Add photos and a line about the night on the day.`); btn.disabled = false; return; }
+    if (future) { msg(''); btn.disabled = false; showDone(g.gigId, true, head, support); return; }
     // Leave a note for Claude to post it
     await fetch('/api/manage/todos', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'add', owner: 'Claude', title: `Post tonight's gig: ${[head, ...support].join(' / ')} (gig ${g.gigId})`,
         detail: `Saved from the Gig tonight page with ${images.length} photo(s). Text from /api/manage/post-drafts?date=${form.date.value.slice(5)}&gig=${g.gigId}.` }) }).catch(() => {});
-    msg(`Saved as gig ${g.gigId}. Now tell Claude “post tonight's gig”.`);
+    msg(''); showDone(g.gigId, false, head, support);
     const p = await fetch(`/api/manage/post-drafts?date=${form.date.value.slice(5)}&gig=${g.gigId}`).then(r => r.json());
     const post = (p.posts || [])[0];
     if (post) {

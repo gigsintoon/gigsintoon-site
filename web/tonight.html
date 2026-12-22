@@ -6,7 +6,7 @@
   <title>Gig tonight – Gigs in toon</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/styles.css?v=20261216a">
+  <link rel="stylesheet" href="/styles.css?v=20261222e">
   <link rel="stylesheet" href="/admin.css?v=20261216d">
 </head>
 <body>
@@ -33,6 +33,16 @@
       <button class="btn" type="submit">Save the gig</button>
       <p id="gmsg" class="muted" role="status"></p>
     </form>
+    <section id="gdone" class="tdone" hidden>
+      <h2 id="gdoneTitle">✅ Saved</h2>
+      <p id="gdoneText"></p>
+      <p class="tdonelinks">
+        <a class="btn" id="gdoneAgain" href="/admin/tonight?upcoming=1">Add another upcoming gig</a>
+        <a class="btn ghost" href="/admin/tonight">Add a gig from tonight</a>
+        <a class="btn ghost" id="gdoneView" href="/">See it on the site</a>
+        <a class="btn ghost" href="/admin">Back to admin</a>
+      </p>
+    </section>
     <section id="drafts" hidden>
       <h2>Your posts</h2>
       <p class="muted">These are ready for Claude. You can also copy one and post it yourself.</p>
@@ -40,6 +50,6 @@
     </section>
     <datalist id="bandList"></datalist><datalist id="venueList"></datalist>
   </main>
-  <script src="/tonight.js?v=20261222d"></script>
+  <script src="/tonight.js?v=20261222e"></script>
 </body>
 </html>
