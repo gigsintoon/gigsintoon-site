@@ -268,7 +268,12 @@ function gig(s, id, all) {
               Venue: venueOf(s, g0), City: v.City ?? null, SetlistUrl: g0.SetlistUrl, PlaylistUrl: g0.PlaylistUrl, SetlistNote: g0.SetlistNote || null };
   g.Setlist = JSON.parse(g0.SetlistJson || '[]');
   g.Bands = (s.gigBands.get(id) || []).map(x => ({ BandId: x.BandId, Name: (s.bands.get(x.BandId) || {}).Name, Billing: x.Billing }));
-  g.Images = (s.imgGig.get(id) || []).map(i => ({ Url: i.PublicUrl, Kind: i.Kind, AltText: i.AltText }));
+  // A description for every picture (22 Dec 2026): screen readers and image search get "Band + Support at Venue, 12 October 2024"
+  const MONS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const ds = d10(g0.GigDate), bill = (s.gigBands.get(id) || []).map(x => (s.bands.get(x.BandId) || {}).Name).filter(Boolean);
+  const said = `${bill[0] || 'Gig'}${bill.length > 1 ? ' with ' + bill.slice(1).join(' and ') : ''} at ${g.Venue || 'the venue'}${g.City ? ', ' + g.City : ''}, ${+ds.slice(8, 10)} ${MONS[+ds.slice(5, 7) - 1]} ${ds.slice(0, 4)}`;
+  const kindWord = { Ticket: 'Ticket for ', Poster: 'Poster for ', Setlist: 'Setlist from ' };
+  g.Images = (s.imgGig.get(id) || []).map(i => ({ Url: i.PublicUrl, Kind: i.Kind, AltText: i.AltText || (kindWord[i.Kind] || '') + said }));
   try { g.Videos = JSON.parse(g0.VideoJson || '[]'); } catch { g.Videos = []; }
   if (!all) delete g.Status;
   return { gig: g, handles: handlesFor(handleMap(s), [g.WriteUp]), admin: all };

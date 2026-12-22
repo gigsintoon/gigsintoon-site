@@ -75,7 +75,7 @@ app.http('manageGaps', {
         let sets = []; try { sets = JSON.parse(g.SetlistJson || '[]'); } catch { sets = []; }
         return { id: g.GigId, date: String(r.GigDate).slice(0, 10), bill: r.Bands, venue: r.Venue, status: g.Status,
                  photos: imgs.filter(i => i.Kind === 'Photo').length, tickets: imgs.filter(i => i.Kind !== 'Photo').length,
-                 setlist: sets.some(x => (x.songs || []).length), playlist: !!g.PlaylistUrl, note: g.SetlistNote || null };
+                 setlist: sets.some(x => (x.songs || []).length), playlist: !!g.PlaylistUrl, note: g.SetlistNote || null, writeUp: !!String(g.WriteUp || '').trim() };
       }).sort((a, b) => a.date < b.date ? -1 : 1);
       return json({ ok: true, gigs });
     } catch (err) { return fail(context, err); }
