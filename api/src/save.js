@@ -434,6 +434,7 @@ async function gig(request, context) {
       if (b.venue) {
         let v = t.Venues.find(x => same(x.Name, b.venue));
         if (!v) { v = newRow(t, 'Venues', { VenueId: nextId(t.Venues, 'VenueId'), Name: b.venue, City: b.city || null }); t.Venues.push(v); }
+        else if (b.city && !v.City) v.City = String(b.city).trim().slice(0, 80);   // fill in a missing town (22 Dec 2026)
         venueId = v.VenueId;
       }
       for (const n of bands) if (!bandByName(t, n)) t.Bands.push(newRow(t, 'Bands', { BandId: nextId(t.Bands, 'BandId'), Name: n, NeverPost: false, CreatedAt: now, UpdatedAt: now }));

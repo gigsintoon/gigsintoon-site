@@ -33,7 +33,7 @@ function guessBlock(g, today, when = 'today') {
   return `<h3>Guess the cover</h3>${todayLine}<p>In this period: <b>${ppl(g.period.correct)}</b> got it right <span class="muted">· ${g.period.tries} guesses over ${g.period.days} day${g.period.days === 1 ? '' : 's'}</span></p>${days7 ? '<ol>' + days7 + '</ol>' : ''}`;
 }
 // This week's vote: running totals (only Micky sees them while voting is open) – added 30 Nov 2026
-async function loadVoteStats() {
+async function loadVoteStats(days = 30) {
   const box = $('voteStats');
   if (!box) return;
   try {
@@ -42,9 +42,12 @@ async function loadVoteStats() {
     const word = { Album: 'Albums', Single: 'Singles', EP: 'EPs' }[d.type] || 'Releases';
     const byId = Object.fromEntries(d.entries.map(e => [e.ReleaseId, e]));
     const res = d.results || [], total = d.total || 0;
-    const rows = res.map(r => { const e = byId[r.id] || {}; return `<li>${esc(e.Title || '')} <span class="muted">– ${esc(e.Artist || '')} · <b>${r.votes}</b> vote${r.votes === 1 ? '' : 's'} (${r.pct}%)</span></li>`; }).join('');
+    // today / yesterday per entry (owner only, from the API's byDay) – 22 Dec 2026
+    const dayKey = days === 'yesterday' ? 'yesterday' : 'today', dayWord = days === 'yesterday' ? 'yesterday' : 'today';
+    const dayMap = (d.byDay && d.byDay[dayKey]) || {}, dayTotal = Object.values(dayMap).reduce((a, b) => a + b, 0);
+    const rows = res.map(r => { const e = byId[r.id] || {}; const n = dayMap[r.id] || 0; return `<li>${esc(e.Title || '')} <span class="muted">– ${esc(e.Artist || '')} · <b>${r.votes}</b> vote${r.votes === 1 ? '' : 's'} (${r.pct}%)${d.byDay ? ` · <b>${n}</b> ${dayWord}` : ''}</span></li>`; }).join('');
     box.innerHTML = `<h3>This week's vote – ${word} from ${d.year} <span class="muted small">(week ${d.weekNo}, ${d.open ? 'open until Saturday 6pm' : 'closed'})</span></h3>
-      <p><b>${total}</b> vote${total === 1 ? '' : 's'} so far</p>${rows ? '<ol>' + rows + '</ol>' : '<p class="muted">No votes yet.</p>'}`;
+      <p><b>${total}</b> vote${total === 1 ? '' : 's'} so far${d.byDay ? ` · <b>${dayTotal}</b> ${dayWord}` : ''}</p>${rows ? '<ol>' + rows + '</ol>' : '<p class="muted">No votes yet.</p>'}`;
   } catch { box.innerHTML = ''; }
 }
 // Albums of the year: nominations so far, with a link to the results (owner only) – added 7 Dec 2026
@@ -163,7 +166,7 @@ async function loadVisits(days = 30, attempt = 1) {
          ${reactsBlock(v.reacts || [], today ? when : 'in this period')}
          ${errorsBlock(v.errors || [], today ? when : 'in this period')}`
       : `<p>No visits counted ${today ? when : 'in this period'}${isY ? '' : ' yet'}.</p>`;
-    loadVoteStats();
+    loadVoteStats(isY ? 'yesterday' : days);
     loadAotyStats(days);
   } catch {
     // Signed out? The site then sends the request off to the Microsoft sign-in page, which shows up here as a failed request.
