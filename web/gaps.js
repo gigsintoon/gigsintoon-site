@@ -8,6 +8,7 @@ const FILTERS = [
   ['noset', 'No setlist', g => !g.setlist],
   ['nonote', 'No setlist and not checked', g => !g.setlist && !g.note],
   ['nopl', 'Setlist but no playlist', g => g.setlist && !g.playlist],
+  ['nowu', 'No write-up', g => !g.writeUp],
   ['note', 'Setlist notes', g => !!g.note]
 ];
 let gigs = [], pick = 'nopics';
