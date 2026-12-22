@@ -60,3 +60,24 @@ app.http('adminGigDelete', {
     return S.gigDelete(request, context);
   }
 });
+
+// GET /api/manage/gaps (owner) -> every gig with what it's missing: photos, setlist, playlist, plus any setlist note (22 Dec 2026)
+app.http('manageGaps', {
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  route: 'manage/gaps',
+  handler: async (request, context) => {
+    if (!isOwner(request)) return json({ error: 'Not allowed.' }, 403);
+    try {
+      const s = await cat.load();
+      const gigs = [...s.gigsById.values()].map(g => {
+        const r = fc.gigRow(s, g), imgs = s.imgGig.get(g.GigId) || [];
+        let sets = []; try { sets = JSON.parse(g.SetlistJson || '[]'); } catch { sets = []; }
+        return { id: g.GigId, date: String(r.GigDate).slice(0, 10), bill: r.Bands, venue: r.Venue, status: g.Status,
+                 photos: imgs.filter(i => i.Kind === 'Photo').length, tickets: imgs.filter(i => i.Kind !== 'Photo').length,
+                 setlist: sets.some(x => (x.songs || []).length), playlist: !!g.PlaylistUrl, note: g.SetlistNote || null };
+      }).sort((a, b) => a.date < b.date ? -1 : 1);
+      return json({ ok: true, gigs });
+    } catch (err) { return fail(context, err); }
+  }
+});

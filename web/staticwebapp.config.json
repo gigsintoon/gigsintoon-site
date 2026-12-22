@@ -130,6 +130,19 @@
       ]
     },
     {
+      "route": "/admin/gaps",
+      "rewrite": "/gaps.html",
+      "allowedRoles": [
+        "owner"
+      ]
+    },
+    {
+      "route": "/gaps.*",
+      "allowedRoles": [
+        "owner"
+      ]
+    },
+    {
       "route": "/admin/visitors",
       "rewrite": "/visitors.html",
       "allowedRoles": [
