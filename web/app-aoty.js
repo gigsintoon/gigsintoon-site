@@ -96,14 +96,14 @@ function aotyShare(d) {
 function aotyResults(d) {
   let html = '';
   if (d.michael && d.michael.length) {
-    html += `<h2 class="voteh">My albums of ${d.year}</h2><ol class="aotymine">${d.michael.map(x => `<li><span class="n">${x.rank}</span>
+    html += `<h2 class="voteh">My albums of ${d.year}</h2><p class="small"><a href="#aotyReaders">See what the readers voted for ↓</a></p><ol class="aotymine">${d.michael.map(x => `<li><span class="n">${x.rank}</span>
       ${x.cover ? `<img src="${esc(thumb(x.cover))}" width="320" height="320" decoding="async" alt="Cover of ${esc(x.title)} by ${esc(x.artist)}" loading="lazy">` : '<span class="nocov">💿</span>'}
       <span class="b"><span class="t">${esc(x.title)}</span><span class="a">${x.bandId ? `<a href="/?band=${x.bandId}">${esc(x.artist)}</a>` : esc(x.artist)}</span>
       ${x.readers ? `<span class="aotyalso">✓ Also picked in the readers' vote</span>` : ''}
       ${x.note ? `<span class="muted small">${esc(x.note)}</span>` : ''}</span></li>`).join('')}</ol>`;
   } else if (d.owner) html += '<p class="votehidden">Your own list isn\'t on the site yet – send it to Claude and it\'ll be added.</p>';
   const res = d.results || [];
-  html += `<div class="voteresh"><h2 class="voteh">The readers' vote</h2><span class="muted small">${d.voters} ${d.voters === 1 ? 'person' : 'people'} nominated</span></div>`;
+  html += `<div class="voteresh" id="aotyReaders"><h2 class="voteh">The readers' vote</h2><span class="muted small">${d.voters} ${d.voters === 1 ? 'person' : 'people'} nominated</span></div>`;
   if (!res.length) html += `<p class="muted">${d.singles ? 'Every album got one nomination each this year – thanks to everyone who took part!' : 'Nobody nominated anything this year.'}</p>`;
   else html += `<div class="votebars">${res.map((x, i) => `<div class="votebar">${x.cover ? `<img src="${esc(thumb(x.cover))}" alt="">` : '<span class="nocov sm">💿</span>'}
     <div class="b"><div class="l"><span>${i + 1}. ${esc(x.title)} <em>· ${esc(x.artist)}</em>${x.hidden ? ' <em>(hidden from visitors)</em>' : ''}</span><span>${x.votes}</span></div>

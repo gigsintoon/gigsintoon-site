@@ -3,12 +3,11 @@
   const bar = document.querySelector('header.top .wrap.bar');
   if (!bar) return;
   const here = location.pathname.replace(/\.html$/, '').replace(/\/$/, '');
-  // Two-row menu (22 Dec 2026): gigs & releases on top, games & polls underneath
-  const links = [['On this day', '/'], ['This week', '/?page=week'], ['Favourites', '/?page=favourites'], ['Upcoming gigs', '/?page=upcoming'], ['Stats', '/?page=stats'], ['About', '/about']];
-  const more = [['Guess the cover', '/?page=guess'], ['Weekly vote', '/?page=vote'], ['Albums of 2026', '/?page=aoty'], ['Followers\' favourites', '/?page=followers']];
+  // One row, short names, no dropdowns (22 Dec 2026). About/Contact live in the footer; Followers' favourites is in the admin bar for now.
+  const links = [['On this day', '/'], ['This week', '/?page=week'], ['Favourites', '/?page=favourites'], ['Upcoming', '/?page=upcoming'], ['Stats', '/?page=stats'], ['Cover quiz', '/?page=guess'], ['Vote', '/?page=vote'], ['AOTY 2026', '/?page=aoty']];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   bar.innerHTML = `<a class="brand" href="/">Gigs in <span>toon</span></a>
-    <nav class="nav nav2"><div class="navrow"><span class="navlbl">Gigs &amp; releases</span>${links.map(([t, h]) => `<a href="${h}"${h === here ? ' class="on" aria-current="page"' : ''}>${t}</a>`).join('')}</div><div class="navrow"><span class="navlbl">Games &amp; polls</span>${more.map(([t, h]) => `<a href="${h}"${h === here ? ' class="on" aria-current="page"' : ''}>${t}</a>`).join('')}</div></nav>
+    <nav class="nav">${links.map(([t, h]) => `<a href="${h}"${h === here ? ' class="on" aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
     <form class="search" role="search" id="tbSearch" hidden style="display:none">
       <input type="search" placeholder="Search bands…" autocomplete="off" aria-label="Search bands">
       <div class="results" hidden></div>
