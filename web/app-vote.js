@@ -238,7 +238,7 @@ async function showUpcoming() {
     const fmt = s => new Date(s + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' });
     const togo = s => { const n = Math.round((new Date(s + 'T12:00:00Z') - today) / 864e5); return n === 0 ? 'Tonight!' : n === 1 ? 'Tomorrow' : n < 14 ? `In ${n} days` : n < 60 ? `In ${Math.round(n / 7)} weeks` : `In ${Math.round(n / 30.4)} months`; };
     body.innerHTML = `<div class="upgigs">${gigs.map(g => `<article class="upgig">
-      ${g.poster ? `<img src="${esc(thumb(g.poster))}" alt="Poster for ${esc(g.bands.join(', '))}" loading="lazy">` : '<div class="upnopic">🎟️</div>'}
+      ${g.poster ? `<img src="${esc(g.poster)}" alt="Poster for ${esc(g.bands.join(', '))}" loading="lazy">` : '<div class="upnopic">🎟️</div>'}
       <div class="upinfo"><div class="update">${esc(fmt(g.date))} <span class="uptogo">${esc(togo(g.date))}</span></div>
         <h2>${g.bands.map((b, i) => g.bandIds && g.bandIds[i] ? `<button class="artist" data-band="${g.bandIds[i]}">${esc(b)}</button>` : esc(b)).join(' <span class="muted">with</span> ')}</h2>
         <div class="upwhere">${esc(g.venue || '')}${g.city ? ', ' + esc(g.city) : ''}${g.tour ? ` · <em>${esc(g.tour)}</em>` : ''}</div></div>
