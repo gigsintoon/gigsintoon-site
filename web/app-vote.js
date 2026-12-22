@@ -210,19 +210,7 @@ document.addEventListener('keydown', e => {
   } catch { /* no banner */ } finally { bannerDone(); }
 })();
 
-// Coming up (22 Dec 2026): gigs Michael is going to, from /api/upcoming. Hidden when there are none.
-(async () => {
-  const box = document.getElementById('comingUp');
-  if (!box) return;
-  try {
-    const d = await (await fetch('/api/upcoming')).json();
-    const gigs = (d && d.gigs) || [];
-    if (!gigs.length) return;
-    const fmt = s => new Date(s + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' });
-    box.innerHTML = `<h2>🎟️ Coming up</h2><ul>${gigs.map(g => `<li><span class="cudate">${esc(fmt(g.date))}</span> <b>${esc(g.bands[0] || '')}</b>${g.bands.length > 1 ? ' with ' + esc(g.bands.slice(1).join(', ')) : ''} <span class="cuwhere">· ${esc(g.venue || '')}</span></li>`).join('')}</ul><p class="small"><a href="/?page=upcoming">All upcoming gigs ›</a></p>`;
-    box.hidden = false;
-  } catch { /* nothing to show */ }
-})();
+// (The home page "Coming up" box was removed on 22 Dec 2026 – upcoming gigs have their own page.)
 
 // Upcoming gigs page (22 Dec 2026): every future gig Michael is going to, with the poster where there is one.
 async function showUpcoming() {
@@ -231,7 +219,7 @@ async function showUpcoming() {
   setMeta('Upcoming gigs', "Gigs you'll find Gigs in toon at – come and say hello.");
   const body = $('upcomingBody');
   try {
-    const d = await (await fetch('/api/upcoming?all=1')).json();
+    const d = await (await fetch('/api/upcoming?all=1', { cache: 'no-store' })).json();
     const gigs = (d && d.gigs) || [];
     if (!gigs.length) { body.innerHTML = '<p class="empty">Nothing booked just now – check back soon!</p>'; return; }
     const today = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' }) + 'T12:00:00Z');

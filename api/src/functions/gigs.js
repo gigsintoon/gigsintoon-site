@@ -102,7 +102,7 @@ app.http('upcoming', {
           return { id: g.GigId, date: String(r.GigDate).slice(0, 10), bands: gb.map(x => (s.bands.get(x.BandId) || {}).Name).filter(Boolean),
                    bandIds: gb.map(x => x.BandId), venue: r.Venue, city: (s.venues.get(g.VenueId) || {}).City || null, tour: g.TourName || null, poster: pic ? pic.PublicUrl : null }; })
         .sort((a, b) => a.date < b.date ? -1 : 1).slice(0, request.query.get('all') ? 50 : 6);
-      return { status: 200, jsonBody: { gigs }, headers: { 'Cache-Control': 'public, max-age=600' } };
+      return { status: 200, jsonBody: { gigs }, headers: { 'Cache-Control': 'no-store' } };
     } catch (err) { return fail(context, err); }
   }
 });
