@@ -331,7 +331,7 @@ function rememberCard(x) {
   return `<article class="remember${x.image ? ' withpic' : ''}">
     ${x.image ? `<img src="${esc(thumb(x.image, 320))}" alt="${esc(x.imageAlt || x.name)}" loading="lazy">` : ''}<div>
     <div class="rk">🕯️ Remembering</div>
-    <h3>${esc(x.name)}</h3>
+    <h2>${esc(x.name)}</h2>
     <p>Died on this day in ${x.year}${x.age ? `, aged ${x.age}` : ''}${yrs ? ` – ${yrs} year${yrs === 1 ? '' : 's'} ago` : ''}.</p>
     ${x.note ? `<p>${esc(x.note)}</p>` : ''}
     ${links.length ? `<p class="muted">From my collection: ${links.join(' · ')}</p>` : ''}
