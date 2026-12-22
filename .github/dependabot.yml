@@ -1,0 +1,11 @@
+# Weekly checks for out-of-date or vulnerable packages (22 Dec 2026). Opens a pull request for each update; nothing merges by itself.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /api
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 3
