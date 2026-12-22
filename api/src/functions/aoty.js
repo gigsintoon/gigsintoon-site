@@ -240,3 +240,24 @@ app.http('aotyHide', {
 });
 
 module.exports = { norm, keyOf, tidyPicks, tally };
+
+// GET /api/manage/aoty-totals (owner) – running totals for the albums of the year and this week's vote, for quick checks (Dec 2026).
+app.http('aotyTotals', {
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  route: 'manage/aoty-totals',
+  handler: async (request, context) => {
+    if (!isOwner(request)) return json({ error: 'Owner only.' }, 403);
+    try {
+      const s = await cat.load();
+      const albums = siteAlbums(s);
+      const rows = await store.rows(T, String(YEAR));
+      const t = await tally(albums, rows);
+      const noms = rows.filter(r => r.rk.startsWith('nom-'));
+      const picks = noms.reduce((n, r) => { try { return n + JSON.parse(r.Picks || '[]').length; } catch { return n; } }, 0);
+      let week = null;
+      try { week = await require('./vote').weekTotals(s); } catch (e) { week = { error: String(e.message || e) }; }
+      return json({ aoty: { year: YEAR, voters: noms.length, picks, top: t.list.slice(0, 15) }, week });
+    } catch (err) { context.error(err); return json({ error: 'Could not get the totals.' }, 500); }
+  }
+});

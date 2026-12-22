@@ -311,4 +311,16 @@ app.http('voteRepick', {
   }
 });
 
-module.exports = { weekOf, ukMoment, pickFor, weekNo };
+// This week's vote so far (owner quick check, used by manage/aoty-totals).
+async function weekTotals(s) {
+  const now = weekOf();
+  const poll = await pollFor(s, now.week, true);
+  if (!poll) return null;
+  const { entries: list } = entries(s, poll);
+  const t = await tally(now.week, list.map(x => x.ReleaseId));
+  const name = id => { const x = list.find(e => e.ReleaseId === id); return x ? `${x.Title} – ${x.Artist}` : id; };
+  return { week: now.week, weekNo: weekNo(now.week), open: now.open, live: await isLive(), total: t.total,
+    results: (t.results || []).map(r => ({ release: name(r.id), votes: r.votes })) };
+}
+
+module.exports = { weekOf, ukMoment, pickFor, weekNo, weekTotals };
