@@ -463,7 +463,8 @@ async function gig(request, context) {
       if (b.setlist) g.SetlistJson = JSON.stringify(b.setlist);
       if (b.setlistUrl) g.SetlistUrl = b.setlistUrl;
       if (b.setlistNote !== undefined) g.SetlistNote = b.setlistNote ? String(b.setlistNote).slice(0, 300) : null;
-      if (b.playlistUrl) g.PlaylistUrl = b.playlistUrl;
+      if (b.playlistUrl === '' || b.playlistUrl === null) g.PlaylistUrl = null;   // clear a link
+      else if (typeof b.playlistUrl === 'string' && /^https:\/\/www\.deezer\.com\/playlist\/\d+$/.test(b.playlistUrl)) g.PlaylistUrl = b.playlistUrl;
       let videosSaved = null;
       if (Array.isArray(b.videos)) {
         const vids = b.videos.map(x => ({ id: String(x.id || '').replace(/[^\w-]/g, '').slice(0, 20), title: String(x.title || '').slice(0, 200) })).filter(x => x.id);
