@@ -1,6 +1,6 @@
 const { app } = require('@azure/functions');
 const {
-  json, fail, store, isOwner, isRunner, crypto, S, visitData, ukDay, ukHour, dayBefore, tallyFor, scoresFor, lastDays
+  json, fail, store, isOwner, isRunner, overLimit, crypto, S, visitData, ukDay, ukHour, dayBefore, tallyFor, scoresFor, lastDays
 } = require('../shared-releases');
 
 app.http('hit', {
@@ -16,7 +16,15 @@ app.http('hit', {
     const from = request.headers.get('origin') || request.headers.get('referer') || '';
     if (from && !/^https:\/\/(www\.)?gigsintoon\.co\.uk(\/|$)/.test(from)) return { status: 204 };
     try {
+      // One connection sending hundreds of counts an hour is a script, not a reader – stop counting it for the rest of the hour
+      if (await overLimit(request, 'hit', 300)) return { status: 204 };
       const b = await request.json().catch(() => ({}));
+      // A page opened by something that never showed a person (no scroll, tap, key or time on screen) – kept apart (22 Dec 2026)
+      if (b.auto) {
+        const tz = /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(String(b.tz || '')) ? String(b.tz).slice(0, 60) : 'Unknown';
+        await store.incr('autoviews', ukDay(), tz, { Views: 1 }, { Place: tz });
+        return { status: 204 };
+      }
       // A button press (e.g. "Surprise me") is counted on its own, not as a page view
       const CLICKS = { surprise: 'Surprise me', surpriselink: 'Surprise me (opened from a link, e.g. a social post)' };
       // What Surprise me landed on (30 Nov 2026) – one row per release per day, shown on the visitors page

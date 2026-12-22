@@ -49,10 +49,11 @@ const lastDays = n => { const out = []; let d = ukDay(); for (let i = 0; i < n; 
 async function visitData(days, top = 20, onlyDay = null) {
   const ds = onlyDay ? [onlyDay] : lastDays(days);   // onlyDay = one UK date (the "Yesterday" filter)
   // one query per table for the whole period (dates sort as text), instead of one per day
-  const [pv, pl, cl, ph] = await Promise.all([store.rowsBetween('pageviews', ds[0], ds[ds.length - 1]),
+  const [pv, pl, cl, ph, au] = await Promise.all([store.rowsBetween('pageviews', ds[0], ds[ds.length - 1]),
     store.rowsBetween('pageplaces', ds[0], ds[ds.length - 1]).catch(() => []),
     store.rowsBetween('clicks', ds[0], ds[ds.length - 1]).catch(() => []),
-    store.rowsBetween('pagehours', ds[0], ds[ds.length - 1]).catch(() => [])]);
+    store.rowsBetween('pagehours', ds[0], ds[ds.length - 1]).catch(() => []),
+    store.rowsBetween('autoviews', ds[0], ds[ds.length - 1]).catch(() => [])]);
   // visits by hour (0–23, UK time) and by weekday × hour (0 = Monday), recorded from 16 Dec 2026
   const hours = Array(24).fill(0), week = Array.from({ length: 7 }, () => Array(24).fill(0));
   for (const r of ph) { const h = Number(r.rk), n = Number(r.Views || 0); if (!(h >= 0 && h < 24)) continue;
@@ -67,7 +68,10 @@ async function visitData(days, top = 20, onlyDay = null) {
   const dayMap = new Map(); for (const r of pv) { const e = dayMap.get(r.pk) || { Views: 0, Mobile: 0 }; e.Views += Number(r.Views || 0); if (r.Device === 'mobile') e.Mobile += Number(r.Views || 0); dayMap.set(r.pk, e); }
   // visits per day = arrivals (from the places table, one row per visit); null on days before places were counted
   const visDay = new Map(); for (const r of pl) visDay.set(r.pk, (visDay.get(r.pk) || 0) + Number(r.Views || 0));
-  const byDay = [...dayMap.entries()].sort().map(([d, e]) => ({ ViewDate: d + 'T00:00:00.000Z', Views: e.Views, Mobile: e.Mobile, Visits: visDay.has(d) ? visDay.get(d) : null }));
+  // automated / no-interaction loads (from 22 Dec 2026): pages opened by something that never scrolled, tapped or stayed
+  const autoDay = new Map(); for (const r of au) autoDay.set(r.pk, (autoDay.get(r.pk) || 0) + Number(r.Views || 0));
+  for (const d of autoDay.keys()) if (!dayMap.has(d)) dayMap.set(d, { Views: 0, Mobile: 0 });
+  const byDay = [...dayMap.entries()].sort().map(([d, e]) => ({ ViewDate: d + 'T00:00:00.000Z', Views: e.Views, Mobile: e.Mobile, Visits: visDay.has(d) ? visDay.get(d) : (e.Views ? null : 0), Auto: autoDay.get(d) || 0 }));
   const topList = (m, name) => [...m.entries()].sort((x, y) => y[1] - x[1]).slice(0, top).map(([k, v]) => ({ [name]: k, Views: v }));
   const l7 = new Set(lastDays(7));
   return { byDay, pages: topList(sum(pv, r => r.Path || '/'), 'Path'), refs: topList(sum(pv, r => r.RefHost ? r.RefHost : null), 'RefHost'),
@@ -75,7 +79,8 @@ async function visitData(days, top = 20, onlyDay = null) {
            last7: byDay.filter(r => l7.has(r.ViewDate.slice(0, 10))).map(r => ({ ViewDate: r.ViewDate, Views: r.Views, Visits: r.Visits })), clicks,
            hours: { byHour: hours, byWeekdayHour: week, days: hourDays },
            // visits = arrivals on the site (one per visit, whatever pages they then look at) – same count as the places and the hours
-           visits: pl.reduce((a, r) => a + Number(r.Views || 0), 0) };
+           visits: pl.reduce((a, r) => a + Number(r.Views || 0), 0),
+           auto: au.reduce((a, r) => a + Number(r.Views || 0), 0), autoPlaces: topList(sum(au, r => r.Place || r.rk), 'Place').slice(0, 8) };
 }
 
 
@@ -182,4 +187,17 @@ const MEDIA_PREFIX = 'https://gigsintoonmedia.blob.core.windows.net/media/';
 // GET /api/week -> the next seven days in one go (counts and up to 12 small covers a day), cached 5 minutes
 const weekCache = new Map();
 
-module.exports = { app, json, fail, store, buildHandleMap, handlesFor, norm, isOwner, isRunner, seesAll, prelaunch, prelaunchResponse, LAUNCH_AT, isLive, crypto, cat, fc, M, S, sharpLib, sharp, fetchImage, blurred, teaserUrl, lastDays, visitData, ukWeek, ukDay, DAILY_FROM, guessPeriod, ukHour, dayBefore, puzzleFor, gnorm, isRight, boardKey, signTok, readTok, cleanName, BAD_NAME, boardTop, isDaily, tallyFor, bumpTally, scoresFor, addScore, removeScore, resetDay, puzzleCached, thumbCache, MEDIA_PREFIX, weekCache };
+// Rough per-connection limit (22 Dec 2026) for the public endpoints that had none (page counter, Guess the Cover).
+// The connection is scrambled with the scope and time window, so no IP address is ever stored. True = over the limit.
+async function overLimit(request, scope, max, windowMins = 60) {
+  try {
+    const ip = (request.headers.get('x-forwarded-for') || request.headers.get('x-client-ip') || '').split(',')[0].trim().replace(/:\d+$/, '');
+    if (!ip) return false;
+    const slot = Math.floor(Date.now() / (windowMins * 60000));
+    const k = crypto.createHash('sha256').update(scope + '|' + slot + '|' + ip).digest('hex').slice(0, 32);
+    const e = await store.incr('ratelimit', scope + '-' + slot, k, { N: 1 });
+    return Number(e.N) > max;
+  } catch { return false; }   // never block a visitor because the counter itself failed
+}
+
+module.exports = { overLimit, app, json, fail, store, buildHandleMap, handlesFor, norm, isOwner, isRunner, seesAll, prelaunch, prelaunchResponse, LAUNCH_AT, isLive, crypto, cat, fc, M, S, sharpLib, sharp, fetchImage, blurred, teaserUrl, lastDays, visitData, ukWeek, ukDay, DAILY_FROM, guessPeriod, ukHour, dayBefore, puzzleFor, gnorm, isRight, boardKey, signTok, readTok, cleanName, BAD_NAME, boardTop, isDaily, tallyFor, bumpTally, scoresFor, addScore, removeScore, resetDay, puzzleCached, thumbCache, MEDIA_PREFIX, weekCache };
