@@ -122,7 +122,8 @@ function fullPage(html, c, url, canonical) {
 
 function page(c, url) {
   const title = c.title || 'Gigs in toon – music on the day it happened';
-  const to = esc(c.target || '/');
+  // Old-style targets get &nr=1 so oldlinks.js doesn't send the visitor straight back to the short link (no loop, 24 Dec 2026)
+  const to = esc(/^\/\?(gig|band|date|year)=/.test(c.target || '') ? c.target + '&nr=1' : (c.target || '/'));
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 ${headTags(c, url, c.target || '/')}

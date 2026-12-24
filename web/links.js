@@ -4,7 +4,7 @@
   const d = new Date(), day = d.getDate(), m = d.getMonth() + 1;
   const ord = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
   const a = document.getElementById('lToday');
-  a.href = `/?date=${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  a.href = `/day/${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   a.textContent = `🎵 On this day – ${ord(day)} ${M[m - 1]}`;
   try {
     const r = await fetch(`/api/onthisday?month=${m}&day=${day}`).then(x => x.json());

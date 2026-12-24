@@ -37,7 +37,7 @@
       try {
         const bands = await findBands(q);
         out.innerHTML = bands.length
-          ? bands.map(b => `<a class="sr" href="/?band=${b.BandId}"><span>${esc(b.Name)}</span><span class="muted">${b.ReleaseCount}</span></a>`).join('')
+          ? bands.map(b => `<a class="sr" href="/band/${b.BandId}"><span>${esc(b.Name)}</span><span class="muted">${b.ReleaseCount}</span></a>`).join('')
           : '<p class="muted" style="padding:9px 12px;margin:0">No bands found</p>';
         out.hidden = false;
       } catch (e) { /* ignore while typing */ }
