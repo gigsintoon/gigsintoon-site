@@ -395,7 +395,7 @@ async function showWeek() {
       const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
       const thumbs = x.thumbs.map(t => `<img${t.tz ? ' class="tz"' : ''} src="${esc(t.u)}" alt="${esc(t.t)}" title="${esc(t.t)}" width="64" height="64" loading="lazy" decoding="async">`).join('');
       const mmdd = `${String(x.month).padStart(2, '0')}-${String(x.day).padStart(2, '0')}`;
-      return `<a class="weekday" href="/?date=${mmdd}" data-date="${mmdd}">
+      return `<a class="weekday" href="/day/${mmdd}" data-date="${mmdd}">
         <div class="wd"><b>${label}</b><span>${ordinal(x.day)} ${MONTHS[x.month - 1]}</span></div>
         <div class="wn">${x.releases} release${x.releases === 1 ? '' : 's'}${x.gigs ? ` · ${x.gigs} gig memor${x.gigs === 1 ? 'y' : 'ies'}` : ''}</div>
         <div class="wthumbs">${thumbs}</div></a>`;

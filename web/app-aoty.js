@@ -98,7 +98,7 @@ function aotyResults(d) {
   if (d.michael && d.michael.length) {
     html += `<h2 class="voteh">My albums of ${d.year}</h2><p class="small"><a href="#aotyReaders">See what the readers voted for ↓</a></p><ol class="aotymine">${d.michael.map(x => `<li><span class="n">${x.rank}</span>
       ${x.cover ? `<img src="${esc(thumb(x.cover))}" width="320" height="320" decoding="async" alt="Cover of ${esc(x.title)} by ${esc(x.artist)}" loading="lazy">` : '<span class="nocov">💿</span>'}
-      <span class="b"><span class="t">${esc(x.title)}</span><span class="a">${x.bandId ? `<a href="/?band=${x.bandId}">${esc(x.artist)}</a>` : esc(x.artist)}</span>
+      <span class="b"><span class="t">${esc(x.title)}</span><span class="a">${x.bandId ? `<a href="/band/${x.bandId}">${esc(x.artist)}</a>` : esc(x.artist)}</span>
       ${x.readers ? `<span class="aotyalso">✓ Also picked in the readers' vote</span>` : ''}
       ${x.note ? `<span class="muted small">${esc(x.note)}</span>` : ''}</span></li>`).join('')}</ol>`;
   } else if (d.owner) html += '<p class="votehidden">Your own list isn\'t on the site yet – send it to Claude and it\'ll be added.</p>';

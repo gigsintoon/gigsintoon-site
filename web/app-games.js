@@ -51,7 +51,7 @@ async function showGuess() {
     const reveal = (a, text, won) => {
       if (done) return; done = true;
       img.src = a.cover; document.querySelector('.gcover').classList.add('revealed');
-      $('guessResult').innerHTML = `${text} <b>${esc(a.artist)} – ${esc(a.title)}</b> (${a.year}). <a href="/?date=${String(a.month).padStart(2, '0')}-${String(a.day).padStart(2, '0')}">See it on its day</a>${a.bandId ? ` · <a href="/?band=${a.bandId}">More from ${esc(a.artist)}</a>` : ''}
+      $('guessResult').innerHTML = `${text} <b>${esc(a.artist)} – ${esc(a.title)}</b> (${a.year}). <a href="/day/${String(a.month).padStart(2, '0')}-${String(a.day).padStart(2, '0')}">See it on its day</a>${a.bandId ? ` · <a href="/band/${a.bandId}">More from ${esc(a.artist)}</a>` : ''}
         <p class="discover">🎧 New to you? Why not give it a listen today!</p>${a.releaseId ? `<div class="listen" data-rid="${a.releaseId}" hidden></div>` : ''}`;
       $('guessForm')?.remove(); $('giveUp')?.remove();
       shareButton(won, wrong, Date.now() - started, daily);

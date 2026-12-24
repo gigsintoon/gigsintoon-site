@@ -122,7 +122,7 @@ function votePanel() {
     ${x.WriteUp ? `<div class="lbl">IN MY WORDS</div><div class="writeup">${renderWriteUp(x.WriteUp)}</div>` : ''}
     <div class="listen" data-rid="${x.ReleaseId}" hidden></div>
     ${canPick ? `<button type="button" class="votebtn" data-vpick="${x.ReleaseId}" data-vclose>Pick ${esc(x.Title)}</button>` : ''}
-    <a href="/?date=${String(x.ReleaseMonth).padStart(2, '0')}-${String(x.ReleaseDay).padStart(2, '0')}">Everything released on ${esc(md)} ›</a>
+    <a href="/day/${String(x.ReleaseMonth).padStart(2, '0')}-${String(x.ReleaseDay).padStart(2, '0')}">Everything released on ${esc(md)} ›</a>
   </div>`;
 }
 
