@@ -230,6 +230,25 @@
       ]
     },
     {
+      "route": "/admin/supporters",
+      "rewrite": "/supporters.html",
+      "allowedRoles": [
+        "owner"
+      ]
+    },
+    {
+      "route": "/supporters.*",
+      "allowedRoles": [
+        "owner"
+      ]
+    },
+    {
+      "route": "/supporters-stats.js",
+      "allowedRoles": [
+        "owner"
+      ]
+    },
+    {
       "route": "/admin",
       "rewrite": "/admin.html",
       "allowedRoles": [

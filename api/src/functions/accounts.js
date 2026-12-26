@@ -196,7 +196,14 @@ app.http('kofiWebhook', { methods: ['POST'], authLevel: 'anonymous', route: 'kof
     const want = env('KOFI_VERIFICATION_TOKEN');
     if (!want || !d.verification_token || String(d.verification_token).length !== want.length
         || !crypto.timingSafeEqual(Buffer.from(String(d.verification_token)), Buffer.from(want))) return json({ error: 'Not allowed' }, 403);
-    if (!(d.type === 'Subscription' || d.is_subscription_payment) || !d.email || !secret()) return json({ ok: true, ignored: true });
+    // Every payment goes in the income log (26 Dec 2026), tips included – amounts only, no email address
+    const at0 = Date.parse(d.timestamp) || Date.now(), month = new Date(at0).toISOString().slice(0, 7);
+    const isSub = d.type === 'Subscription' || !!d.is_subscription_payment;
+    await store.put('kofipayments', month, String(d.kofi_transaction_id || d.message_id || at0).slice(0, 80), {
+      At: new Date(at0).toISOString(), Amount: Number(d.amount) || 0, Currency: String(d.currency || 'GBP').slice(0, 3), Type: String(d.type || '').slice(0, 20),
+      Sub: isSub, First: !!d.is_first_subscription_payment, Tier: String(d.tier_name || '').slice(0, 60), Name: String(d.from_name || '').slice(0, 60),
+      Key: d.email && secret() ? emailKey(d.email) : '' }).catch(e => context.warn('kofi log: ' + e.message));
+    if (!isSub || !d.email || !secret()) return json({ ok: true, logged: true });
     const key = emailKey(d.email), at = Date.parse(d.timestamp) || Date.now();
     const old = await store.get(SUP, 's', key).catch(() => null);
     const until = new Date(Math.max(at + ACTIVE_DAYS * 864e5, old && old.Until ? Date.parse(old.Until) : 0)).toISOString();
@@ -253,5 +260,42 @@ async function memberOf(request) {
   const u = await store.get(TABLE, 'u', s.u).catch(() => null);
   return u ? { id: s.u, name: u.Name, supporter: !!(await supporterOf(u)) } : null;
 }
+
+// GET /api/manage/supporter-stats – everything for the Supporter stats page (owner only)
+app.http('adminSupporterStats', { methods: ['GET'], authLevel: 'anonymous', route: 'manage/supporter-stats', handler: async (request, context) => {
+  if (!isOwner(request)) return json({ error: 'Not allowed.' }, 403);
+  try {
+    const now = Date.now(), day = 864e5;
+    const sup = (await store.rows(SUP, ['s']).catch(() => [])).map(r => ({ key: r.rk, name: r.Name || 'Supporter', tier: r.Tier || 'Supporter', first: r.FirstAt, last: r.LastPayment,
+      until: r.Until, payments: Number(r.Payments) || 0, active: Date.parse(r.Until) > now }));
+    for (const s of sup) s.months = Math.max(1, Math.round(((s.active ? now : Date.parse(s.until)) - Date.parse(s.first)) / (30.44 * day)));
+    const accts = await store.rows(TABLE, ['u']).catch(() => []);
+    // income: every month that has payments, from the log
+    const pays = (await store.allRows('kofipayments').catch(() => [])).map(r => ({ month: r.pk, at: r.At, amount: Number(r.Amount) || 0, currency: r.Currency || 'GBP',
+      sub: r.Sub === true || r.Sub === 'true', first: r.First === true || r.First === 'true', tier: r.Tier, name: r.Name, type: r.Type }));
+    const months = new Map();
+    for (const p of pays) { const m = months.get(p.month) || { month: p.month, subs: 0, tips: 0, total: 0, payments: 0, newSupporters: 0 };
+      if (p.sub) m.subs += p.amount; else m.tips += p.amount; m.total += p.amount; m.payments++; if (p.first) m.newSupporters++; months.set(p.month, m); }
+    const tiers = {}; for (const s of sup.filter(x => x.active)) tiers[s.tier] = (tiers[s.tier] || 0) + 1;
+    // most frequent visitors among members (all time, from the visitor counter)
+    const mv = await store.allRows('membervisits').catch(() => []);
+    const who = new Map();
+    for (const r of mv) { const w = who.get(r.rk) || { name: r.Name, supporter: false, visits: 0, views: 0, days: 0, last: '' };
+      w.visits += Number(r.Visits) || 0; w.views += Number(r.Views) || 0; w.days++; w.supporter = w.supporter || r.Supporter === true || r.Supporter === 'true';
+      if (r.pk > w.last) { w.last = r.pk; w.name = r.Name; } who.set(r.rk, w); }
+    const money = x => Math.round(x * 100) / 100;
+    return json({
+      active: sup.filter(x => x.active).length, stopped: sup.filter(x => !x.active).length, ever: sup.length, accounts: accts.length,
+      newThisMonth: sup.filter(x => (x.first || '').slice(0, 7) === new Date().toISOString().slice(0, 7)).length,
+      tiers, currency: (pays[0] && pays[0].currency) || 'GBP',
+      income: { total: money(pays.reduce((a, p) => a + p.amount, 0)), subs: money(pays.filter(p => p.sub).reduce((a, p) => a + p.amount, 0)),
+        tips: money(pays.filter(p => !p.sub).reduce((a, p) => a + p.amount, 0)), byMonth: [...months.values()].sort((a, b) => a.month.localeCompare(b.month)).map(m => ({ ...m, subs: money(m.subs), tips: money(m.tips), total: money(m.total) })) },
+      longest: [...sup].sort((a, b) => b.months - a.months || b.payments - a.payments).slice(0, 20),
+      stoppedList: sup.filter(x => !x.active).sort((a, b) => (b.until || '').localeCompare(a.until || '')).slice(0, 20),
+      recent: pays.sort((a, b) => (b.at || '').localeCompare(a.at || '')).slice(0, 25),
+      topVisitors: [...who.values()].sort((a, b) => b.visits - a.visits || b.views - a.views).slice(0, 20)
+    });
+  } catch (err) { return fail(context, err); }
+} });
 
 module.exports = { isSupporter, memberOf };
