@@ -29,7 +29,7 @@ async function cardFor(kind, key) {
     const bands = (g.Bands || []).map(b => b.Name);
     const head = bands[0] + (bands.length > 1 ? ' with ' + list(bands.slice(1)) : '');
     const img = (g.Images || [])[0];
-    return { target, photo: !!img, image: img ? img.Url : DEFAULT_IMG,
+    return { target, data: g, photo: !!img, image: img ? img.Url : DEFAULT_IMG,
       imageAlt: img ? (img.AltText || `${bands[0]} at ${g.Venue}`) : 'Gigs in toon',
       title: `${head} – ${g.Venue}, ${niceDate(g.GigDate)}`,
       description: clip(g.WriteUp) || `Gig memory: ${head} at ${g.Venue}${g.TourName ? ' (' + g.TourName + ')' : ''}.` };
@@ -45,7 +45,7 @@ async function cardFor(kind, key) {
     // No titles or covers (Michael, 13 Dec 2026): the X reply cards were giving away posts due later in the day
     if (rel.length) bits.push(`${rel.length} release${rel.length === 1 ? '' : 's'} from my collection`);
     if (gigs.length) bits.push(`${gigs.length} gig memor${gigs.length === 1 ? 'y' : 'ies'}`);
-    return { target, image: DEFAULT_IMG,
+    return { target, data: day, label, image: DEFAULT_IMG,
       imageAlt: `Gigs in toon: on this day, ${label}`,
       title: `On this day, ${label} – Gigs in toon`,
       description: bits.length ? clip(`On the ${label}: ${bits.join(', and ')}.`, 240) : `What came out on the ${label}, from a lifetime of music I love.` };
@@ -59,7 +59,7 @@ async function cardFor(kind, key) {
     const bits = [];
     if (rel.length) bits.push(`${rel.length} release${rel.length === 1 ? '' : 's'} in my collection`);
     if (gigs.length) bits.push(`${gigs.length} gig memor${gigs.length === 1 ? 'y' : 'ies'}`);
-    return { target, image: cover ? cover.CoverUrl : DEFAULT_IMG,
+    return { target, data: b, image: cover ? cover.CoverUrl : DEFAULT_IMG,
       imageAlt: cover ? `Cover of ${cover.Title} by ${b.band.Name}` : 'Gigs in toon',
       title: `${b.band.Name} – Gigs in toon`,
       description: bits.length ? `${b.band.Name} on Gigs in toon: ${list(bits)}, each on the day it happened.` : `${b.band.Name} on Gigs in toon.` };
@@ -72,10 +72,59 @@ async function cardFor(kind, key) {
     const rel = y.releases || [], gigs = y.gigs || [], bits = [];
     if (rel.length) bits.push(`${rel.length} release${rel.length === 1 ? '' : 's'}`);
     if (gigs.length) bits.push(`${gigs.length} gig memor${gigs.length === 1 ? 'y' : 'ies'}`);
-    return { target, imageAlt: `Gigs in toon: music from ${key}`, title: `Music from ${key} – Gigs in toon`,
+    return { target, data: y, imageAlt: `Gigs in toon: music from ${key}`, title: `Music from ${key} – Gigs in toon`,
       description: `What came out in ${key} from my collection – ${list(bits)} – each on the day it happened.` };
   }
   return { target: '/' };
+}
+
+// Page content in the HTML itself (26 Dec 2026): Search Console showed ~1,200 pages "Discovered – currently not
+// indexed" because each short link only had its title/description until the script ran. The short links now also carry
+// a plain version of the page (headings, releases, gigs, setlist, links) in <section id="ssr">, which app-core.js removes
+// as soon as the full page is drawn. Only what the public API already shows is used.
+const relLine = r => {
+  const d = r.ReleaseDate ? niceDate(r.ReleaseDate) : '';
+  const chart = r.ChartPosition ? `, ${r.ChartNote ? esc(r.ChartNote) + ' ' : 'UK '}No ${r.ChartPosition}` : '';
+  return `<li><a href="/band/${r.BandId}">${esc(r.Artist)}</a> – ${esc(r.Title)} <span>(${esc([r.ReleaseType, d].filter(Boolean).join(', '))}${chart})</span></li>`;
+};
+const gigLine = g => {
+  const bands = Array.isArray(g.Bands) ? g.Bands.map(b => b.Name).join(', ') : (g.Bands || '');
+  return `<li><a href="/gig/${g.GigId}">${esc(bands)} – ${esc(g.Venue || '')}, ${esc(niceDate(g.GigDate))}</a>${g.TourName ? ` <span>(${esc(g.TourName)})</span>` : ''}</li>`;
+};
+const ul = (items, max = 400) => items.length ? `<ul>${items.slice(0, max).join('')}</ul>` : '';
+function ssrBody(kind, key, c) {
+  const d = c.data || {}, out = [];
+  if (kind === 'gig') {
+    const bands = (d.Bands || []);
+    out.push(`<h1>${esc(c.title.replace(/ – Gigs in toon$/, ''))}</h1>`);
+    out.push(`<p>${esc(niceDate(d.GigDate))} · ${esc([d.Venue, d.City].filter(Boolean).join(', '))}${d.TourName ? ' · ' + esc(d.TourName) : ''}</p>`);
+    if (d.WriteUp) out.push(`<p>${esc(d.WriteUp).replace(/\n+/g, '<br>')}</p>`);
+    if (bands.length) out.push('<h2>Line-up</h2>' + ul(bands.map(b => `<li><a href="/band/${b.BandId}">${esc(b.Name)}</a>${b.Billing ? ` <span>(${esc(b.Billing)})</span>` : ''}</li>`)));
+    for (const s of (d.Setlist || [])) if ((s.songs || []).length) out.push(`<h2>${esc(s.band)} setlist</h2><ol>${s.songs.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`);
+    if (d.PlaylistUrl) out.push(`<p><a href="${esc(d.PlaylistUrl)}">Setlist playlist on Deezer</a></p>`);
+    const y = new Date(d.GigDate).getUTCFullYear(); if (y) out.push(`<p><a href="/year/${y}">More from ${y}</a></p>`);
+  } else if (kind === 'band') {
+    const rel = d.releases || [], gigs = d.gigs || [];
+    out.push(`<h1>${esc((d.band || {}).Name)}</h1>`, `<p>${esc(c.description)}</p>`);
+    if (rel.length) out.push('<h2>Releases</h2>' + ul(rel.map(relLine)));
+    if (gigs.length) out.push('<h2>Gig memories</h2>' + ul(gigs.map(gigLine)));
+  } else if (kind === 'day') {
+    const rel = d.releases || [], gigs = d.gigs || [];
+    const [m, dd] = key.split('-').map(Number);
+    out.push(`<h1>On this day: ${esc(c.label)}</h1>`, `<p>${esc(c.description)}</p>`);
+    if (rel.length) out.push('<h2>Released on this day</h2>' + ul(rel.map(relLine)));
+    if (gigs.length) out.push('<h2>Gig memories</h2>' + ul(gigs.map(gigLine)));
+    const dt = new Date(Date.UTC(2024, m - 1, dd)), pad = n => String(n).padStart(2, '0');
+    const prev = new Date(dt - 864e5), next = new Date(+dt + 864e5);
+    out.push(`<p><a href="/day/${pad(prev.getUTCMonth() + 1)}-${pad(prev.getUTCDate())}">Previous day</a> · <a href="/day/${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}">Next day</a></p>`);
+  } else if (kind === 'year') {
+    const rel = d.releases || [], gigs = d.gigs || [];
+    out.push(`<h1>Music from ${esc(key)}</h1>`, `<p>${esc(c.description)}</p>`);
+    if (rel.length) out.push('<h2>Releases</h2>' + ul(rel.map(relLine)));
+    if (gigs.length) out.push('<h2>Gig memories</h2>' + ul(gigs.map(gigLine)));
+    out.push(`<p><a href="/year/${+key - 1}">${+key - 1}</a> · <a href="/year/${+key + 1}">${+key + 1}</a></p>`);
+  }
+  return out.length ? `<section id="ssr" class="ssr">${out.join('\n')}</section>` : '';
 }
 
 // Search engines (21 Dec 2026): Google reported ?band= / ?gig= pages as copies of the home page, because every
@@ -112,12 +161,13 @@ ${image === DEFAULT_IMG || c.card ? '<meta property="og:image:width" content="12
 <meta name="twitter:image" content="${esc(image)}">`;
 }
 // The full site page for a short link: index.html with its general title/description/preview tags swapped for this page's
-function fullPage(html, c, url, canonical) {
+function fullPage(html, c, url, canonical, body = '') {
   const head = html
     .replace(/[ \t]*<title>[\s\S]*?<\/title>\s*\n?/i, '')
     .replace(/[ \t]*<meta\s+(name="description"|property="og:[^"]*"|name="twitter:[^"]*")[^>]*>\s*\n?/gi, '')
     .replace(/[ \t]*<link\s+rel="canonical"[^>]*>\s*\n?/gi, '');
-  return head.replace(/(<meta\s+name="viewport"[^>]*>)/i, `$1\n${headTags(c, url, canonical)}`);
+  return head.replace(/(<meta\s+name="viewport"[^>]*>)/i, `$1\n${headTags(c, url, canonical)}`)
+    .replace(/(<main\b[^>]*>)/i, m => body ? `${m}\n${body}` : m);
 }
 
 function page(c, url) {
@@ -321,7 +371,7 @@ app.http('share', {
     if (m && c.title && m[1] !== 'year') { c.image = `${BASE}/api/card/${m[1]}/${m[2]}.jpg`; c.card = true; }   // branded preview picture
     if (m && c.title) {
       const short = `/${m[1]}/${m[2]}`, html = await indexHtml();
-      if (html) return { status: 200, body: request.method === 'HEAD' ? '' : fullPage(html, c, BASE + short, short),
+      if (html) return { status: 200, body: request.method === 'HEAD' ? '' : fullPage(html, c, BASE + short, short, ssrBody(m[1], m[2], c)),
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' } };
     }
     return { status: 200, body: page(c, BASE + (m ? `/${m[1]}/${m[2]}` : '/')),
