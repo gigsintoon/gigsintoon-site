@@ -1,0 +1,164 @@
+// Visitor accounts – PROTOTYPE (26 Dec 2026). Owner-only until ACCOUNTS_ENABLED=1 is set in the Azure app settings.
+//
+// Sign in with Google or Facebook using the standard server-side redirect ("authorization code") flow:
+//   /api/account/start/google  -> Google's sign-in page -> /api/account/callback/google -> back to the page
+// No Google/Facebook scripts are loaded on the site, so there's no third-party tracking and the CSP is unchanged.
+// It is separate from the owner's own sign-in (Static Web Apps /.auth with Microsoft), so that's untouched,
+// and it works on the free Static Web Apps plan.
+//
+// What's stored (Table Storage "accounts"): a random account id, which provider, a one-way hash of the provider's
+// id for this person (so the same person gets the same account next time), the display name, and dates.
+// No email address, no profile picture, no friends list.
+//
+// App settings needed (Azure portal > Static Web App > Environment variables):
+//   ACCOUNT_SESSION_SECRET  – any long random string (signs the sign-in cookie)
+//   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET   – Google Cloud console > APIs & Services > Credentials > OAuth client (Web)
+//   FACEBOOK_APP_ID, FACEBOOK_APP_SECRET     – developers.facebook.com > My Apps > (app) > Settings > Basic
+//   ACCOUNTS_ENABLED=1      – only when it's ready for visitors
+// Redirect addresses to register with the providers:
+//   https://www.gigsintoon.co.uk/api/account/callback/google
+//   https://www.gigsintoon.co.uk/api/account/callback/facebook
+// Facebook data deletion callback URL: https://www.gigsintoon.co.uk/api/account/facebook-deletion
+const { app } = require('@azure/functions');
+const crypto = require('crypto');
+const { json, fail } = require('../db');
+const { isOwner } = require('../auth');
+const store = require('../store');
+
+const BASE = 'https://www.gigsintoon.co.uk';
+const TABLE = 'accounts';
+const SESSION = 'git_acct', STATE = 'git_acct_state';
+const DAYS = 90;
+const env = k => process.env[k] || '';
+
+const PROVIDERS = {
+  google: {
+    ready: () => !!(env('GOOGLE_CLIENT_ID') && env('GOOGLE_CLIENT_SECRET')),
+    authUrl: state => 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+      client_id: env('GOOGLE_CLIENT_ID'), redirect_uri: `${BASE}/api/account/callback/google`, response_type: 'code',
+      scope: 'openid profile', state, prompt: 'select_account' }),
+    // Swap the code for tokens straight from Google over TLS; the id_token's claims can then be read directly.
+    async person(code) {
+      const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ code, client_id: env('GOOGLE_CLIENT_ID'), client_secret: env('GOOGLE_CLIENT_SECRET'),
+          redirect_uri: `${BASE}/api/account/callback/google`, grant_type: 'authorization_code' }) });
+      const t = await r.json();
+      if (!r.ok || !t.id_token) throw new Error('Google sign-in failed');
+      const c = JSON.parse(Buffer.from(t.id_token.split('.')[1], 'base64url').toString('utf8'));
+      if (c.aud !== env('GOOGLE_CLIENT_ID') || !/accounts\.google\.com$/.test(c.iss || '')) throw new Error('Google sign-in failed');
+      return { id: String(c.sub), name: String(c.given_name || c.name || 'Gigs in toon fan') };
+    }
+  },
+  facebook: {
+    ready: () => !!(env('FACEBOOK_APP_ID') && env('FACEBOOK_APP_SECRET')),
+    // public_profile only: name and an app-scoped id. Needs no Facebook app review.
+    authUrl: state => 'https://www.facebook.com/v21.0/dialog/oauth?' + new URLSearchParams({
+      client_id: env('FACEBOOK_APP_ID'), redirect_uri: `${BASE}/api/account/callback/facebook`, state, scope: 'public_profile', response_type: 'code' }),
+    async person(code) {
+      const tr = await fetch('https://graph.facebook.com/v21.0/oauth/access_token?' + new URLSearchParams({
+        client_id: env('FACEBOOK_APP_ID'), client_secret: env('FACEBOOK_APP_SECRET'), redirect_uri: `${BASE}/api/account/callback/facebook`, code }));
+      const t = await tr.json();
+      if (!tr.ok || !t.access_token) throw new Error('Facebook sign-in failed');
+      const proof = crypto.createHmac('sha256', env('FACEBOOK_APP_SECRET')).update(t.access_token).digest('hex');
+      const mr = await fetch('https://graph.facebook.com/v21.0/me?' + new URLSearchParams({ fields: 'id,first_name,name', access_token: t.access_token, appsecret_proof: proof }));
+      const m = await mr.json();
+      if (!mr.ok || !m.id) throw new Error('Facebook sign-in failed');
+      return { id: String(m.id), name: String(m.first_name || m.name || 'Gigs in toon fan') };
+    }
+  }
+};
+
+const enabledFor = request => env('ACCOUNTS_ENABLED') === '1' || isOwner(request);
+const secret = () => env('ACCOUNT_SESSION_SECRET');
+const sign = v => crypto.createHmac('sha256', secret()).update(v).digest('base64url');
+const lookupKey = (provider, id) => crypto.createHmac('sha256', secret()).update(`${provider}:${id}`).digest('hex').slice(0, 40);
+function readCookie(request, name) {
+  const m = (request.headers.get('cookie') || '').split(/;\s*/).find(c => c.startsWith(name + '='));
+  return m ? decodeURIComponent(m.slice(name.length + 1)) : null;
+}
+function sessionOf(request) {
+  const raw = readCookie(request, SESSION); if (!raw || !secret()) return null;
+  const [body, sig] = raw.split('.');
+  if (!body || !sig || sign(body).length !== sig.length || !crypto.timingSafeEqual(Buffer.from(sign(body)), Buffer.from(sig))) return null;
+  try { const s = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')); return s.exp > Date.now() ? s : null; } catch { return null; }
+}
+const cookie = (name, value, maxAge) => ({ name, value, path: '/', httpOnly: true, secure: true, sameSite: 'Lax', maxAge });
+const safeBack = p => (typeof p === 'string' && /^\/(?!\/)[\w\-./?=&%#]*$/.test(p) ? p : '/');
+const redirect = (to, cookies = []) => ({ status: 302, headers: { Location: to, 'Cache-Control': 'no-store' }, cookies });
+
+// GET /api/account/status – which providers are set up (for the preview page) and who's signed in
+app.http('accountStatus', { methods: ['GET'], authLevel: 'anonymous', route: 'account/status', handler: async request => {
+  if (!enabledFor(request)) return json({ enabled: false });
+  const s = sessionOf(request);
+  let me = null;
+  if (s) { const u = await store.get(TABLE, 'u', s.u).catch(() => null); if (u) me = { id: s.u, name: u.Name, provider: u.Provider, since: u.CreatedAt }; }
+  return json({ enabled: true, live: env('ACCOUNTS_ENABLED') === '1', secretSet: !!secret(),
+    providers: Object.fromEntries(Object.entries(PROVIDERS).map(([k, p]) => [k, p.ready()])), me });
+} });
+
+// GET /api/account/start/{provider}?back=/path
+app.http('accountStart', { methods: ['GET'], authLevel: 'anonymous', route: 'account/start/{provider}', handler: async request => {
+  const p = PROVIDERS[request.params.provider];
+  if (!p || !enabledFor(request) || !p.ready() || !secret()) return json({ error: 'Sign-in isn\u2019t available yet.' }, 404);
+  const nonce = crypto.randomBytes(18).toString('base64url');
+  const back = safeBack(request.query.get('back'));
+  const state = Buffer.from(JSON.stringify({ n: nonce, b: back })).toString('base64url');
+  return redirect(p.authUrl(state + '.' + sign(state)), [cookie(STATE, nonce, 600)]);
+} });
+
+// GET /api/account/callback/{provider}?code=&state=
+app.http('accountCallback', { methods: ['GET'], authLevel: 'anonymous', route: 'account/callback/{provider}', handler: async (request, context) => {
+  const name = request.params.provider, p = PROVIDERS[name];
+  try {
+    if (!p || !enabledFor(request) || !p.ready() || !secret()) return redirect('/?signin=unavailable');
+    const [state, sig] = String(request.query.get('state') || '').split('.');
+    if (!state || !sig || sign(state) !== sig) return redirect('/?signin=failed');
+    const st = JSON.parse(Buffer.from(state, 'base64url').toString('utf8'));
+    if (!st.n || st.n !== readCookie(request, STATE)) return redirect('/?signin=failed');   // stops someone else's sign-in link
+    const code = request.query.get('code');
+    if (!code) return redirect(safeBack(st.b) + (st.b.includes('?') ? '&' : '?') + 'signin=cancelled', [cookie(STATE, '', 0)]);
+    const person = await p.person(code);
+    const key = lookupKey(name, person.id);
+    let link = await store.get(TABLE, 'p', key).catch(() => null);
+    const now = new Date().toISOString();
+    let uid = link && link.UserId;
+    if (!uid) { uid = crypto.randomBytes(12).toString('hex'); await store.put(TABLE, 'p', key, { UserId: uid, Provider: name }); }
+    const u = await store.get(TABLE, 'u', uid).catch(() => null);
+    await store.put(TABLE, 'u', uid, { Provider: name, LinkKey: key, Name: person.name.slice(0, 60), CreatedAt: (u && u.CreatedAt) || now, LastSeen: now });
+    const body = Buffer.from(JSON.stringify({ u: uid, exp: Date.now() + DAYS * 864e5 })).toString('base64url');
+    return redirect(safeBack(st.b), [cookie(SESSION, body + '.' + sign(body), DAYS * 86400), cookie(STATE, '', 0)]);
+  } catch (err) { context.error(err); return redirect('/?signin=failed'); }
+} });
+
+// POST /api/account/signout
+app.http('accountSignout', { methods: ['POST'], authLevel: 'anonymous', route: 'account/signout', handler: async () =>
+  ({ ...json({ ok: true }), cookies: [cookie(SESSION, '', 0)] }) });
+
+// POST /api/account/delete – removes the account and everything kept for it
+async function deleteAccount(uid) {
+  const u = await store.get(TABLE, 'u', uid).catch(() => null);
+  if (u && u.LinkKey) await store.del(TABLE, 'p', u.LinkKey).catch(() => {});
+  await store.del(TABLE, 'u', uid).catch(() => {});
+}
+app.http('accountDelete', { methods: ['POST'], authLevel: 'anonymous', route: 'account/delete', handler: async (request, context) => {
+  try {
+    const s = sessionOf(request); if (!s) return json({ error: 'Not signed in.' }, 401);
+    await deleteAccount(s.u);
+    return { ...json({ ok: true }), cookies: [cookie(SESSION, '', 0)] };
+  } catch (err) { return fail(context, err); }
+} });
+
+// POST /api/account/facebook-deletion – Facebook's "data deletion request" callback (signed_request form field)
+app.http('accountFacebookDeletion', { methods: ['POST'], authLevel: 'anonymous', route: 'account/facebook-deletion', handler: async (request, context) => {
+  try {
+    const form = new URLSearchParams(await request.text());
+    const [sig, payload] = String(form.get('signed_request') || '').split('.');
+    const want = crypto.createHmac('sha256', env('FACEBOOK_APP_SECRET')).update(payload || '').digest('base64url');
+    if (!sig || !env('FACEBOOK_APP_SECRET') || sig !== want) return json({ error: 'Bad request' }, 400);
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    const link = await store.get(TABLE, 'p', lookupKey('facebook', String(data.user_id))).catch(() => null);
+    if (link && link.UserId) await deleteAccount(link.UserId);
+    const code = crypto.randomBytes(8).toString('hex');
+    return json({ url: `${BASE}/privacy#delete`, confirmation_code: code });
+  } catch (err) { return fail(context, err); }
+} });
