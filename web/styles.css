@@ -441,3 +441,10 @@ body.noscroll{overflow:hidden}
 .upgig img,.upnopic{width:110px;height:140px;object-fit:cover;border-radius:8px;flex:none}.upnopic{display:flex;align-items:center;justify-content:center;font-size:2.4rem;background:var(--bg)}
 .upgig h2{margin:4px 0;font-size:1.25rem}.upgig h2 .artist{font-size:inherit;font-weight:700}.update{color:var(--orange);font-weight:600}.uptogo{margin-left:8px;font-size:.8rem;color:var(--muted);font-weight:400}.upwhere{color:var(--muted)}
 .upgrid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}.upgrid #upcomingBody{min-width:0}.recgig{background:var(--card,#1c1d21);border:1px solid var(--line);border-radius:12px;padding:16px 18px;position:sticky;top:16px}.recgig h2{margin-top:0;font-size:1.3rem}.recform{max-width:none}@media(max-width:900px){.upgrid{grid-template-columns:1fr}.recgig{position:static}}.recform label{display:block;margin:10px 0}.recform input,.recform textarea{width:100%}.recform .hp{position:absolute;left:-9999px}
+
+/* 2026 review page (26 Dec 2026) */
+.review .gold{color:#f2b134}.rv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}
+.rv-stat{background:#1b1d21;border:1px solid #2c2f35;border-radius:14px;padding:14px;text-align:center}.rv-stat b{display:block;font-size:2rem;color:#f2b134}.rv-stat span{font-size:.9rem;color:#b8bcc4}
+.rv-covers,.rv-gigs{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.rv-covers li,.rv-gigs li{font-size:.9rem}.rv-covers img,.rv-gigs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:2px solid #2c2f35;display:block;margin-bottom:6px}
+.rv-covers b,.rv-gigs b{display:block}.rv-covers span,.rv-gigs span{color:#b8bcc4}.rv-covers a,.rv-gigs a{color:inherit;text-decoration:none}
