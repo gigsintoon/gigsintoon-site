@@ -23,7 +23,8 @@ async function tooMany(request) {
   }
 }
 
-// POST /api/contact {name, email, topic, message, website(honeypot)}
+// POST /api/contact {name, email, topic, message, website(honeypot), ref?}
+// ref (26 Dec 2026, "Spot a mistake?"): the site link of the release or gig the message is about
 app.http('contact', {
   methods: ['POST'],
   authLevel: 'anonymous',
@@ -36,12 +37,13 @@ app.http('contact', {
       const email = String(b.email || '').trim().slice(0, 200);
       const topic = String(b.topic || 'General').trim().slice(0, 50);
       const message = String(b.message || '').trim().slice(0, 4000);
+      const ref = /^\/(\?date=\d\d-\d\d&rel=\d{1,6}|gig\/\d{1,6})$/.test(String(b.ref || '')) ? String(b.ref) : null;
       if (message.length < 5) return json({ ok: false, error: 'Please write a message.' }, 400);
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ ok: false, error: 'That email address doesn’t look right.' }, 400);
       if ((message.match(/https?:\/\//g) || []).length > 3) return json({ ok: false, error: 'Please include fewer links.' }, 400);
       if (!isRunner(request) && await tooMany(request)) return json({ ok: false, error: 'Thanks – please try again a bit later.' }, 429);
-      await S.contactSave({ name, email, topic, message });
-      await M.journalAdd({ route: 'contact', method: 'POST', path: '/api/contact', body: JSON.stringify({ name, email, topic, message, receivedAt: new Date().toISOString() }) }).catch(() => {});
+      await S.contactSave({ name, email, topic, message, ref });
+      await M.journalAdd({ route: 'contact', method: 'POST', path: '/api/contact', body: JSON.stringify({ name, email, topic, message, ref, receivedAt: new Date().toISOString() }) }).catch(() => {});
       return json({ ok: true });
     } catch (err) {
       return fail(context, err);

@@ -578,17 +578,17 @@ async function writeupReplace(request, context) {
 // ---------------------------------------------------------------- messages, to-dos, lists
 const unreadOf = t => t.Messages.filter(m => !m.IsRead && m.DeletedAt == null).length;
 async function setUnread(n) { await require('./store').put('meta', 'messages', 'unread', { N: n }); }
-async function contactSave({ name, email, topic, message }) {
+async function contactSave({ name, email, topic, message, ref = null }) {
   const at = new Date();
   const id = at.toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + crypto.randomBytes(3).toString('hex');
   const n = await M.change(['Messages'], t => {
-    t.Messages.push(newRow(t, 'Messages', { MessageId: id, ReceivedAt: nowIso(), Name: name || null, Email: email || null, Topic: topic, Body: message, IsRead: false, DeletedAt: null }));
+    t.Messages.push(newRow(t, 'Messages', { MessageId: id, ReceivedAt: nowIso(), Name: name || null, Email: email || null, Topic: topic, Body: message, Ref: ref || null, IsRead: false, DeletedAt: null }));
     t.Messages.sort((a, b) => (a.MessageId < b.MessageId ? -1 : 1));
     return unreadOf(t);
   }, 'contact');
   await setUnread(n).catch(() => {});
 }
-const msgOut = m => ({ id: m.MessageId, at: m.ReceivedAt, name: m.Name, email: m.Email, topic: m.Topic, message: m.Body, read: !!m.IsRead, deletedAt: m.DeletedAt || undefined });
+const msgOut = m => ({ id: m.MessageId, at: m.ReceivedAt, name: m.Name, email: m.Email, topic: m.Topic, message: m.Body, ref: m.Ref || undefined, read: !!m.IsRead, deletedAt: m.DeletedAt || undefined });
 async function messages(request, context) {
   try {
     if (request.method === 'POST') {

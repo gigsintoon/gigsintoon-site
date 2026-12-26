@@ -465,3 +465,14 @@ body.noscroll{overflow:hidden}
 .mbcard h3{margin:0 0 6px;font-size:1em}.mbcard p{margin:0;font-size:14px}
 .mbform label{display:block;margin:10px 0 0}
 .mbform select,.mbform textarea{display:block;width:100%;margin-top:4px;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);box-sizing:border-box}
+/* Spot a mistake? (26 Dec 2026) */
+.spot{margin:6px 0 0}
+.spotlink{background:none;border:0;padding:0;color:var(--muted);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
+.spotlink:hover{color:var(--text)}
+.spotdlg{max-width:440px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);padding:18px 20px}
+.spotdlg::backdrop{background:rgba(0,0,0,.55)}
+.spotdlg h2{margin:0 0 4px}
+.spotdlg label{display:block;margin:10px 0 0;font-size:14px}
+.spotdlg select,.spotdlg textarea,.spotdlg input{display:block;width:100%;margin-top:4px;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);box-sizing:border-box}
+.spotdlg .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.spotbtns{margin-top:14px}
