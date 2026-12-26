@@ -39,7 +39,7 @@
         <a class="btn acbtn" id="acGoogle" href="/api/account/start/google?back=/admin/accounts-preview">Continue with Google</a>
         <a class="btn acbtn" id="acFacebook" href="/api/account/start/facebook?back=/admin/accounts-preview">Continue with Facebook</a>
       </p>
-      <p class="muted" style="font-size:14px">We only get your first name from Google or Facebook – no email address, no photo, no friends list. You can delete your account at any time.</p>
+      <p class="muted" style="font-size:14px">We get your first name and email address from Google or Facebook – no photo, no friends list. The email is only used to check whether you support Gigs in toon on Ko-fi, and is kept scrambled, never as the address itself. You can delete your account at any time.</p>
       <p id="acMine" hidden><button type="button" class="btn ghost" id="acOut">Sign out</button> <button type="button" class="btn ghost" id="acDel">Delete my account</button></p>
     </section>
 
@@ -62,6 +62,12 @@
         <div class="actier"><h3>Backstage</h3><p class="acprice">£5 a month</p><p>All of that, plus the monthly behind-the-scenes post and a say in features.</p></div>
       </div>
       <p class="muted" style="font-size:14px">Payments would go through Stripe, Ko-fi or Patreon (they handle cards – the site never sees them). Prices are placeholders.</p>
+    </section>
+
+    <section class="acbox">
+      <h2>Supporters &amp; accounts (admin)</h2>
+      <p class="muted" style="font-size:14px">Supporters come in automatically from Ko-fi membership payments and stay active for 35 days after each payment. Accounts with the same email are matched automatically; use Link for anyone who paid with a different email.</p>
+      <div id="acAdmin" class="muted">Loading…</div>
     </section>
 
     <section class="acbox">
