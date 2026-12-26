@@ -108,6 +108,15 @@ function reactsBlock(list, when) {
   return head + `<p class="muted small">${loves} ❤️ and ${went} "I was there" ${esc(when)}.</p>` + days.map(day => `<h4>${d(day)}</h4><ul>${list.filter(r => r.day === day).map(r =>
     `<li>${r.kind === 'rel' ? '❤️' : '🎟️'} ${r.link ? `<a href="${esc(r.link)}">${esc(r.label)}</a>` : esc(r.label)}${r.count > 1 ? ` <span class="muted">× ${r.count}</span>` : ''}</li>`).join('')}</ul>`).join('');
 }
+// Signed-in members and Ko-fi supporters (added 26 Dec 2026)
+function membersBlock(m, when) {
+  const head = '<h3>⭐ Members and supporters</h3>';
+  if (!m || !m.people) return head + `<p class="muted">No signed-in members ${esc(when)}. (Visitor sign-in isn't open to visitors yet.)</p>`;
+  const d = x => new Date(x + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  return head + `<div class="tiles"><div><b>${m.people}</b><span>members visited</span></div><div><b>${m.supporters}</b><span>of them supporters</span></div><div><b>${m.visits}</b><span>member visits</span></div></div>`
+    + (m.byDay.length > 1 ? `<p class="muted small">${m.byDay.map(x => `${d(x.day)}: ${x.members} member${x.members === 1 ? '' : 's'}${x.supporters ? ` (${x.supporters} ⭐)` : ''}`).join(' · ')}</p>` : '')
+    + `<ol>${m.top.map(x => `<li>${x.supporter ? '⭐ ' : ''}${esc(x.name || 'Member')} <span class="muted">– ${x.visits} visit${x.visits === 1 ? '' : 's'}, ${x.views} page views${x.days > 1 ? `, on ${x.days} days` : ''} · last ${d(x.last)}</span></li>`).join('')}</ol>`;
+}
 // Faults in visitors' browsers (added 7 Dec 2026)
 function errorsBlock(list, when) {
   const head = '<h3>Errors in visitors\' browsers</h3>';
@@ -163,6 +172,7 @@ async function loadVisits(days = 30, attempt = 1) {
          ${surpriseBlock(v.surprises || [], today ? when : 'in this period')}
          <div class="vcols"><div><h3>Pages</h3>${list(v.pages, 'Path')}</div><div><h3>Came from</h3>${list(v.refs.map(r => /^gigsintoon\.(com|net)$/.test(r.RefHost || '') ? { ...r, RefHost: 'typed ' + r.RefHost + ' (your own address)' } : r), 'RefHost')}</div>
            <div><h3>Where visitors are</h3>${places(v.places || [])}<p class="muted small">Worked out from each visitor's clock setting (time zone), so it's the region rather than an exact town.</p></div></div>
+         ${membersBlock(v.members, today ? when : 'in this period')}
          ${reactsBlock(v.reacts || [], today ? when : 'in this period')}
          ${errorsBlock(v.errors || [], today ? when : 'in this period')}`
       : `<p>No visits counted ${today ? when : 'in this period'}${isY ? '' : ' yet'}.</p>`;

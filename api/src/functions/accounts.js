@@ -247,4 +247,11 @@ app.http('membersSuggest', { methods: ['POST'], authLevel: 'anonymous', route: '
   } catch (err) { return fail(context, err); }
 } });
 
-module.exports = { isSupporter };
+// For the visitor counter: who is this, if they're signed in to a visitor account? { id, name, supporter } or null
+async function memberOf(request) {
+  const s = sessionOf(request); if (!s) return null;
+  const u = await store.get(TABLE, 'u', s.u).catch(() => null);
+  return u ? { id: s.u, name: u.Name, supporter: !!(await supporterOf(u)) } : null;
+}
+
+module.exports = { isSupporter, memberOf };

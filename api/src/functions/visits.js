@@ -61,7 +61,13 @@ app.http('hit', {
         // places are counted once per visit (the page they arrived on), so their total is the number of visits
         b.next ? Promise.resolve() : store.incr('pageplaces', today, tz, { Views: 1 }, { Place: tz }).catch(() => {}),
         // visits by UK hour of the day (from 16 Dec 2026), for the "When people visit" chart
-        b.next ? Promise.resolve() : store.incr('pagehours', today, String(ukHour()).padStart(2, '0'), { Views: 1 }).catch(() => {})
+        b.next ? Promise.resolve() : store.incr('pagehours', today, String(ukHour()).padStart(2, '0'), { Views: 1 }).catch(() => {}),
+        // signed-in members and supporters (26 Dec 2026): one row per member per day
+        (async () => {
+          if (!/git_acct=/.test(request.headers.get('cookie') || '')) return;
+          const m = await require('./accounts').memberOf(request);
+          if (m) await store.incr('membervisits', today, m.id, { Views: 1, Visits: b.next ? 0 : 1 }, { Name: m.name, Supporter: m.supporter });
+        })().catch(() => {})
       ]);
       return { status: 204 };
     } catch (err) {
@@ -164,7 +170,25 @@ app.http('visits', {
       try { reacts = await reactLog(yesterday ? [day] : lastDays(days)); } catch (e) { context.warn('reacts: ' + e.message); }
       let errors = [];
       try { errors = await errorLog(yesterday ? [day] : lastDays(days)); } catch (e) { context.warn('errors: ' + e.message); }
-      return json({ days: yesterday ? 'yesterday' : days, day, byDay, pages, refs, places, last7, clicks, hours, visits, auto, autoPlaces, guess, surprises, reacts, errors });
+      // Members and supporters (26 Dec 2026)
+      let members = null;
+      try {
+        const ds = yesterday ? [day] : lastDays(days);
+        const rows = await store.rowsBetween('membervisits', ds[0], ds[ds.length - 1]);
+        const who = new Map(), byDay = new Map();
+        for (const r of rows) {
+          const sup = r.Supporter === true || r.Supporter === 'true';
+          const w = who.get(r.rk) || { name: r.Name, supporter: false, visits: 0, views: 0, days: 0, last: '' };
+          w.visits += Number(r.Visits) || 0; w.views += Number(r.Views) || 0; w.days++; w.supporter = w.supporter || sup; if (r.pk > w.last) { w.last = r.pk; w.name = r.Name; }
+          who.set(r.rk, w);
+          const d = byDay.get(r.pk) || { day: r.pk, members: 0, supporters: 0, visits: 0 };
+          d.members++; if (sup) d.supporters++; d.visits += Number(r.Visits) || 0; byDay.set(r.pk, d);
+        }
+        const list = [...who.values()];
+        members = { people: list.length, supporters: list.filter(x => x.supporter).length, visits: list.reduce((a, x) => a + x.visits, 0),
+          byDay: [...byDay.values()].sort((a, b) => b.day.localeCompare(a.day)), top: list.sort((a, b) => b.visits - a.visits || b.views - a.views).slice(0, 30) };
+      } catch (e) { context.warn('members: ' + e.message); }
+      return json({ days: yesterday ? 'yesterday' : days, day, byDay, pages, refs, places, last7, clicks, hours, visits, auto, autoPlaces, guess, surprises, reacts, errors, members });
     } catch (err) {
       return fail(context, err);
     }
