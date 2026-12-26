@@ -191,6 +191,7 @@ function releaseCard(r, { showDate = false, viewYear = null, isToday = false } =
       ${r.WriteUp ? `<div class="writeup">${renderWriteUp(r.WriteUp)}</div>` : ''}
       ${listenLinks(r)}
       ${heartHtml(r)}
+      ${spotHtml('rel', r)}
       ${status ? `<div class="badges">${status}</div>` : ''}
       ${isAdmin && !asVisitor ? `<p class="redit"><button class="btn ghost" data-redit="${r.ReleaseId}">✏️ Edit</button></p>` : ''}
     </div>
@@ -513,4 +514,65 @@ document.addEventListener('click', e => {
       msg.textContent = 'Saved ✓'; setTimeout(() => location.reload(), 800);
     } catch (err) { msg.textContent = err.message; }
   };
+}, true);
+
+// "Spot a mistake?" (26 Dec 2026): a small link on each release card and gig page. Opens a short form; the
+// message goes to the admin Messages page (topic "A mistake on the site") with a link back to the item.
+function spotHtml(kind, x) {
+  if (!isAdmin) return '';   // 26 Dec 2026: owner-only trial for now – change to `if (isAdmin && !asVisitor) return '';` to open it to visitors
+  const id = kind === 'rel' ? x.ReleaseId : x.GigId;
+  return `<p class="spot"><button type="button" class="spotlink" data-spot="${kind}" data-id="${id}">Spot a mistake?</button></p>`;
+}
+function spotDialog() {
+  let d = document.getElementById('spotDlg');
+  if (d) return d;
+  d = document.createElement('dialog'); d.id = 'spotDlg'; d.className = 'spotdlg';
+  d.innerHTML = `<form method="dialog" id="spotForm">
+      <h2>Spot a mistake?</h2>
+      <p class="muted" id="spotWhat"></p>
+      <label>What's wrong?
+        <select name="what"><option>Release date</option><option>Chart position</option><option>Cover picture</option><option>Write-up or spelling</option><option>Listen link</option><option>Gig details or setlist</option><option>Something else</option></select></label>
+      <label>Tell me more <textarea name="details" rows="4" maxlength="1500" required placeholder="What should it say? A link to a source helps."></textarea></label>
+      <label>Your name (optional) <input name="name" maxlength="100" autocomplete="name"></label>
+      <label>Email (optional, only if you'd like a reply) <input name="email" type="email" maxlength="200" autocomplete="email"></label>
+      <input name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+      <p class="spotbtns"><button type="submit" class="btn" value="send">Send</button> <button type="button" class="btn ghost" id="spotCancel">Cancel</button></p>
+      <p class="muted" id="spotMsg" role="status"></p>
+    </form>`;
+  document.body.appendChild(d);
+  d.querySelector('#spotCancel').addEventListener('click', () => d.close());
+  d.querySelector('#spotForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target, msg = d.querySelector('#spotMsg'), btn = f.querySelector('[type=submit]');
+    const v = Object.fromEntries(new FormData(f));
+    if ((v.details || '').trim().length < 5) { msg.textContent = 'Please say a little about the mistake.'; return; }
+    btn.disabled = true; msg.textContent = 'Sending…';
+    try {
+      const r = await fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        name: v.name, email: v.email, website: v.website, topic: 'A mistake on the site', ref: d.dataset.ref,
+        message: `${d.dataset.label}\nWhat: ${v.what}\n\n${v.details.trim()}` }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ok) { msg.textContent = 'Thanks – I\u2019ll take a look and put it right.'; f.reset(); setTimeout(() => d.close(), 1800); }
+      else msg.textContent = j.error || 'Sorry, that didn\u2019t send. Please try again.';
+    } catch { msg.textContent = 'Sorry, that didn\u2019t send. Please try again.'; }
+    btn.disabled = false;
+  });
+  return d;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.spotlink'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const id = +b.dataset.id, d = spotDialog();
+  if (b.dataset.spot === 'rel') {
+    const r = relById[id] || {}, date = String(r.ReleaseDate || '').slice(0, 10);
+    d.dataset.ref = `/?date=${date.slice(5, 10)}&rel=${id}`;
+    d.dataset.label = `Release ${id}: ${r.Artist} – ${r.Title} (${date})`;
+    d.querySelector('#spotWhat').textContent = `${r.Artist} – ${r.Title}`;
+  } else {
+    const h = (document.querySelector('#gigBody h1') || {}).textContent || 'this gig';
+    d.dataset.ref = `/gig/${id}`; d.dataset.label = `Gig ${id}: ${h}`;
+    d.querySelector('#spotWhat').textContent = h;
+  }
+  d.querySelector('#spotMsg').textContent = '';
+  d.showModal();
 }, true);

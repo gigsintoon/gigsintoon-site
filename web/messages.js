@@ -12,7 +12,8 @@
                  <button data-id="${esc(m.id)}" data-act="purge" class="danger">Delete forever</button>`
               : `<button data-id="${esc(m.id)}" data-read="${m.read ? 0 : 1}">${m.read ? 'Mark unread' : 'Mark read'}</button>
                  <button data-id="${esc(m.id)}" data-act="delete">Delete</button>`}</div>
-          <div class="mbody">${esc(m.message)}</div></div>`;
+          <div class="mbody">${esc(m.message)}</div>
+          ${m.ref ? `<p class="muted"><a href="${esc(m.ref)}" target="_blank" rel="noopener">Open it on the site ›</a></p>` : ''}</div>`;
     async function load() {
       const { messages, bin = [] } = await (await fetch('/api/manage/messages')).json();
       document.getElementById('mlist').innerHTML = (messages.length ? messages.map(m => card(m, false)).join('') : '<p>No messages.</p>')
