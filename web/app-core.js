@@ -519,7 +519,7 @@ document.addEventListener('click', e => {
 // "Spot a mistake?" (26 Dec 2026): a small link on each release card and gig page. Opens a short form; the
 // message goes to the admin Messages page (topic "A mistake on the site") with a link back to the item.
 function spotHtml(kind, x) {
-  if (isAdmin && !asVisitor) return '';
+  if (!isAdmin) return '';   // 26 Dec 2026: owner-only trial for now – change to `if (isAdmin && !asVisitor) return '';` to open it to visitors
   const id = kind === 'rel' ? x.ReleaseId : x.GigId;
   return `<p class="spot"><button type="button" class="spotlink" data-spot="${kind}" data-id="${id}">Spot a mistake?</button></p>`;
 }
