@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Supporter stats – Gigs in toon</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/styles.css?v=20261222m">
+  <link rel="stylesheet" href="/admin.css?v=20261216d">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="/">Gigs in <span>toon</span></a>
+      <nav class="nav"><a href="/">On this day</a><a href="/?page=favourites">Favourites</a><a href="/?page=week">This week</a><a href="/?page=stats">Stats</a><a href="/?page=guess">Guess the cover</a><a href="/?page=vote">Weekly vote</a><a href="/?page=aoty">Albums of 2026</a><a href="/about">About</a><a href="/contact">Contact</a></nav>
+    </div>
+    <div id="adminBar" class="adminbar" data-static></div>
+  </header>
+  <script src="/topbar.js?v=20261222m"></script>
+  <script src="/adminbar.js?v=20261222m"></script>
+  <main class="wrap">
+    <div class="listhead"><h1>Supporter stats</h1></div>
+    <p class="muted help">Ko-fi supporters, income and members' visits. Supporters count as active for 35 days after each Ko-fi payment; after that they show as stopped.</p>
+    <div id="spBody" class="visits muted">Loading…</div>
+  </main>
+  <script src="/supporters-stats.js"></script>
+</body>
+</html>
