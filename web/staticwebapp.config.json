@@ -198,6 +198,38 @@
       ]
     },
     {
+      "route": "/admin/accounts-preview",
+      "rewrite": "/accounts.html",
+      "allowedRoles": [
+        "owner"
+      ]
+    },
+    {
+      "route": "/accounts.*",
+      "allowedRoles": [
+        "owner"
+      ]
+    },
+    {
+      "route": "/accounts-preview.js",
+      "allowedRoles": [
+        "owner"
+      ]
+    },
+    {
+      "route": "/members",
+      "rewrite": "/members.html",
+      "allowedRoles": [
+        "owner"
+      ]
+    },
+    {
+      "route": "/members.*",
+      "allowedRoles": [
+        "owner"
+      ]
+    },
+    {
       "route": "/admin",
       "rewrite": "/admin.html",
       "allowedRoles": [
