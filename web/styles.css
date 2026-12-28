@@ -476,3 +476,4 @@ body.noscroll{overflow:hidden}
 .spotdlg select,.spotdlg textarea,.spotdlg input{display:block;width:100%;margin-top:4px;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);box-sizing:border-box}
 .spotdlg .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 .spotbtns{margin-top:14px}
+.favhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.favhead h2{margin-right:auto}

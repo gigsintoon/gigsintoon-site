@@ -11,6 +11,7 @@ async function showAoty() {
   showOnly('aotyView');
   // /?page=aoty&results=1 opens the owner's results preview straight away (link on the visitors page)
   if (new URLSearchParams(location.search).get('results') === '1') aotyPreview = true;
+  const toReaders = new URLSearchParams(location.search).get('to') === 'readers';   // link from the Favourites page (Dec 2026)
   nav('/?page=aoty' + (aotyPreview ? '&results=1' : ''));
   $('aotyBody').innerHTML = '<p class="muted">Loading…</p>';
   try {
@@ -24,6 +25,7 @@ async function showAoty() {
     aotyEditing = !aotyPicks.length;
     setMeta(`Albums of ${d.year}`, `What were your albums of ${d.year}? Nominate up to ${d.max} – the followers' favourites and my own albums of the year are revealed on New Year's Eve.`);
     drawAoty();
+    if (toReaders && $('aotyReaders')) $('aotyReaders').scrollIntoView({ block: 'start' });
   } catch (e) {
     $('aotyBody').innerHTML = `<p class="muted">The albums of the year page isn't available right now. ${esc(e.message)}</p>`;
   }
