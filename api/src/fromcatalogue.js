@@ -133,7 +133,8 @@ function band(s, id, all) {
   const releases = sortBy((s.relByBand.get(id) || []).filter(r => all || visible(r, T)).map(r => relRow(s, r, all, T)), (a, b) => cmp(d10(b.ReleaseDate), d10(a.ReleaseDate)));
   const map = handleMap(s);
   if (!all) delete band.NeverPost;
-  if (!band.XHandle) {
+  // a band with a saved hashtag (no X account, or the X name belongs to someone else) gets no guessed X handle (Dec 2026)
+  if (!band.XHandle && !band.Hashtag) {
     const own = Object.entries(map).find(([, v]) => v.id === band.BandId);
     if (own) band.XHandle = '@' + own[0];
   }
