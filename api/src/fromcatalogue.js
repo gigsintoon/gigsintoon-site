@@ -153,13 +153,17 @@ function favouritesSource(s) {
       const x = { artist: a.Artist, title: a.Title }; if (a.Rank != null) x.rank = a.Rank; if (a.Note) x.note = a.Note; if (a.CoverUrl) x.cover = a.CoverUrl; return x; });
     return o; }) };
 }
+const FAV_REVEAL = { 2026: '2026-12-31T12:20:00Z' };   // UK time = UTC in December
 function favourites(s, owner) {
   const T = today();
   const rows = s.Releases.map(r => ({ BandId: r.BandId, Name: (s.bands.get(r.BandId) || {}).Name, Title: r.Title, ReleaseYear: r.ReleaseYear, CoverUrl: firstImg(s.imgRel.get(r.ReleaseId)) }));
   const byBand = new Map();
   for (const r of rows) { const k = norm(r.Name); if (!byBand.has(k)) byBand.set(k, []); byBand.get(k).push(r); }
   const bandIds = new Map(rows.map(r => [norm(r.Name), r.BandId]));
-  const years = favouritesSource(s).years.map(y => ({ ...y,
+  // a year's list can be kept back until it's revealed (2026: after the New Year's Eve countdown on socials, Dec 2026)
+  const hidden = y => !owner && FAV_REVEAL[y.year] && Date.now() < Date.parse(FAV_REVEAL[y.year]);
+  const years = favouritesSource(s).years.map(y => hidden(y) ? { year: y.year, title: y.title, ranked: y.ranked,
+    note: `My top albums of ${y.year} are being counted down on X, Bluesky and Instagram on New Year's Eve – the full list goes up here at 12:20.`, albums: [] } : y).map(y => ({ ...y,
     albums: (y.albums || []).map(a => {
       const cands = byBand.get(norm(a.artist)) || [];
       const t = norm(a.title);
