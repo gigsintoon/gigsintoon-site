@@ -139,7 +139,9 @@ async function showFavourites(year) {
       `<button type="button" class="yearbtn${y === pick ? ' on' : ''}" data-favyear="${y.year}">${y.year}${y.kind === 'upcoming' ? ' (upcoming)' : ''}</button>`).join('');
     const title = pick.kind !== 'upcoming' && !pick.ranked && !/particular order/i.test(pick.title)
       ? `${pick.title} in no particular order` : pick.title;
-    let html = `<h2>${esc(title)}</h2>${pick.note ? `<p class="muted">${esc(pick.note)}</p>` : ''}`;
+    // readers' vote link beside the heading for years that had one (2026 onwards, Dec 2026)
+    const readers = pick.kind !== 'upcoming' && pick.year >= 2026 ? `<a class="btn favreaders" href="/?page=aoty&to=readers">See the readers' vote →</a>` : '';
+    let html = `<div class="favhead"><h2>${esc(title)}</h2>${readers}</div>${pick.note ? `<p class="muted">${esc(pick.note)}</p>` : ''}`;
     if (pick.kind === 'upcoming') {
       const later = upcoming.filter(r => r.ReleaseYear >= pick.year);
       html += later.length
