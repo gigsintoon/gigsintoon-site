@@ -96,11 +96,16 @@ function aotyShare(d) {
 function aotyResults(d) {
   let html = '';
   if (d.michael && d.michael.length) {
-    html += `<h2 class="voteh">My albums of ${d.year}</h2><p class="small"><a href="#aotyReaders">See what the readers voted for ↓</a></p><ol class="aotymine">${d.michael.map(x => `<li><span class="n">${x.rank}</span>
-      ${x.cover ? `<img src="${esc(thumb(x.cover))}" width="320" height="320" decoding="async" alt="Cover of ${esc(x.title)} by ${esc(x.artist)}" loading="lazy">` : '<span class="nocov">💿</span>'}
-      <span class="b"><span class="t">${esc(x.title)}</span><span class="a">${x.bandId ? `<a href="/band/${x.bandId}">${esc(x.artist)}</a>` : esc(x.artist)}</span>
-      ${x.readers ? `<span class="aotyalso">✓ Also picked in the readers' vote</span>` : ''}
-      ${x.note ? `<span class="muted small">${esc(x.note)}</span>` : ''}</span></li>`).join('')}</ol>`;
+    // same layout as the Favourites page (2025 etc.): ranked cards, number 1 across the top (Dec 2026)
+    html += `<h2 class="voteh">My albums of ${d.year}</h2><p class="small"><a href="#aotyReaders">See what the readers voted for ↓</a></p>
+      <ol class="favs ranked">${d.michael.map(a => `<li class="fav${Number(a.rank) === 1 ? ' top' : ''}">
+      ${a.cover ? `<img src="${esc(thumb(a.cover))}" alt="Cover of ${esc(a.title)} by ${esc(a.artist)}" loading="lazy">` : '<div class="nocover"></div>'}
+      <div><span class="rank">${a.rank}</span>
+        ${a.bandId ? `<a class="artist" href="/band/${a.bandId}">${esc(a.artist)}</a>` : `<strong>${esc(a.artist)}</strong>`}
+        <div class="title">${esc(a.title)}</div>
+        ${a.note ? `<div class="meta">${esc(a.note)}</div>` : ''}
+        ${a.readers ? `<span class="aotyalso">✓ Also picked in the readers' vote</span>` : ''}</div>
+    </li>`).join('')}</ol>`;
   } else if (!d.owner && d.mineAt && new Date(d.serverNow) < new Date(d.mineAt)) html += `<p class="voteintro">My own albums of ${d.year} are being counted down on X, Bluesky and Instagram this morning – the full list goes up here at 12:20.</p>`;
   else if (d.owner) html += '<p class="votehidden">Your own list isn\'t on the site yet – send it to Claude and it\'ll be added.</p>';
   const res = d.results || [];

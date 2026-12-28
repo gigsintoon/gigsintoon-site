@@ -28,7 +28,7 @@ const STAMPS = {
   // a day's page only changes when that day arrives (releases become visible) or the year turns
   onthisday: r => { const t = ukDay(); const md = `${pad(r.query.get('month'))}-${pad(r.query.get('day'))}`;
                     return t.slice(0, 4) + '|' + (md < t.slice(5) ? 'past' : md === t.slice(5) ? 'today' : 'future'); },
-  favourites: () => ukDay().slice(0, 4),
+  favourites: () => ukDay().slice(0, 4) + (Date.now() >= Date.parse('2026-12-31T12:20:00Z') ? '|aoty26' : ''),   // 2026 list revealed at 12:20 on 31 Dec
   'years/{year:int?}': r => (r.params.year && Number(r.params.year) < Number(ukDay().slice(0, 4))) ? 'old' : ukDay(),
 };
 const DAILY = ['week', 'stats', 'sitemap', 'search', 'roundup/{date}'];
