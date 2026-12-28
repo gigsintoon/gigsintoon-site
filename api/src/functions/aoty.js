@@ -21,6 +21,8 @@ const MAX = 5;
 const PER_CONNECTION = 3;
 const CLOSES = () => ukMoment('2026-12-29', 0);      // end of Monday 28 December
 const RESULTS = () => ukMoment('2026-12-31', 10);    // New Year's Eve, 10am
+// Michael's own list stays hidden until his round-up post goes out (12:20 on 31 Dec), so the 10am–12:10 countdown isn't given away (Dec 2026)
+const MINE_AT = () => new Date(ukMoment('2026-12-31', 12).getTime() + 20 * 60000);
 const NEVER = /^(anti-?flag|lostprophets)$/i;
 const NEVER_N = /^(anti ?flag|lostprophets)$/;   // the same, after norm()
 const json = (body, status = 200) => ({ status, jsonBody: body, headers: { 'Cache-Control': 'no-store' } });
@@ -177,7 +179,8 @@ app.http('aoty', {
         const shown = t.list.filter(x => owner || !x.hidden);
         results = shown.filter(x => x.votes >= 2).slice(0, owner ? 200 : 25);
         singles = shown.filter(x => x.votes < 2).length;
-        michael = await mineList(albums);
+        if (now >= MINE_AT() || owner) michael = await mineList(albums);
+        else michael = [];
         // mark Michael's albums that readers nominated too (any number of nominations, not hidden)
         const readerKeys = new Map(t.list.filter(x => !x.hidden).map(x => [x.key, x.votes]));
         const mid = new Map(t.list.filter(x => !x.hidden && x.id).map(x => [x.id, x.votes]));
@@ -199,7 +202,7 @@ app.http('aoty', {
         });
       }
       return json({
-        year: YEAR, max: MAX, open, closesAt: closesAt.toISOString(), resultsAt: resultsAt.toISOString(), resultsOut, serverNow: now.toISOString(),
+        year: YEAR, max: MAX, open, closesAt: closesAt.toISOString(), resultsAt: resultsAt.toISOString(), mineAt: MINE_AT().toISOString(), resultsOut, serverNow: now.toISOString(),
         albums, token, mine, message, voters, picks, byDay, results, singles, michael, owner
       });
     } catch (err) {
