@@ -101,7 +101,8 @@ function aotyResults(d) {
       <span class="b"><span class="t">${esc(x.title)}</span><span class="a">${x.bandId ? `<a href="/band/${x.bandId}">${esc(x.artist)}</a>` : esc(x.artist)}</span>
       ${x.readers ? `<span class="aotyalso">✓ Also picked in the readers' vote</span>` : ''}
       ${x.note ? `<span class="muted small">${esc(x.note)}</span>` : ''}</span></li>`).join('')}</ol>`;
-  } else if (d.owner) html += '<p class="votehidden">Your own list isn\'t on the site yet – send it to Claude and it\'ll be added.</p>';
+  } else if (!d.owner && d.mineAt && new Date(d.serverNow) < new Date(d.mineAt)) html += `<p class="voteintro">My own albums of ${d.year} are being counted down on X, Bluesky and Instagram this morning – the full list goes up here at 12:20.</p>`;
+  else if (d.owner) html += '<p class="votehidden">Your own list isn\'t on the site yet – send it to Claude and it\'ll be added.</p>';
   const res = d.results || [];
   html += `<div class="voteresh" id="aotyReaders"><h2 class="voteh">The readers' vote</h2><span class="muted small">${d.voters} ${d.voters === 1 ? 'person' : 'people'} nominated</span></div>`;
   if (!res.length) html += `<p class="muted">${d.singles ? 'Every album got one nomination each this year – thanks to everyone who took part!' : 'Nobody nominated anything this year.'}</p>`;
