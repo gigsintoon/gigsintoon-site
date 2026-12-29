@@ -83,3 +83,8 @@
   const set = () => { const h = document.querySelector('header.top'); if (h) document.documentElement.style.setProperty('--hdr', h.offsetHeight + 'px'); };
   addEventListener('load', set); addEventListener('resize', set); set();
 })();
+// Footer "Sign in" link (Michael, 29 Dec 2026): hidden once you're signed in (uses the built-in /.auth/me, which never bounces)
+(function () {
+  const a = document.querySelectorAll('.footsignin'); if (!a.length) return;
+  fetch('/.auth/me', { cache: 'no-store' }).then(r => r.json()).then(d => { if (d && d.clientPrincipal) a.forEach(x => x.hidden = true); }).catch(() => {});
+})();
