@@ -155,10 +155,10 @@ async function loadVisits(days = 30, attempt = 1) {
     const yd = new Date(Date.now() - (isY ? 2 : 1) * 864e5), yk = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(yd);
     const yest = (v.last7 || []).find(d => d.ViewDate.slice(0, 10) === yk);
     const tiles = today
-      ? `<div class="tiles">${v.visits != null ? `<div><b>${v.visits}</b><span>visits ${when}</span></div>` : ''}<div><b>${total}</b><span>page views ${when}</span></div><div><b>${Math.round(mob / total * 100)}%</b><span>on phones</span></div>
-           <div><b>${v.pages.length}${v.pages.length >= 20 ? "+" : ""}</b><span>different pages</span></div><div><b>${yest ? (yest.Visits ?? yest.Views) : 0}</b><span>visits ${isY ? 'the day before' : 'yesterday'}, for comparison</span></div></div>`
+      ? `<div class="tiles">${v.visits != null ? `<div><b>${v.visits}</b><span>visits ${when}</span></div>` : ''}<div><b>${total}</b><span>page views ${when}</span></div><div><b>${total ? Math.round(mob / total * 100) : 0}%</b><span>on phones</span></div>
+           <div><b>${(v.pages || []).length}${(v.pages || []).length >= 20 ? "+" : ""}</b><span>different pages</span></div><div><b>${yest ? (yest.Visits ?? yest.Views) : 0}</b><span>visits ${isY ? 'the day before' : 'yesterday'}, for comparison</span></div></div>`
       : `<div class="tiles">${v.visits != null ? `<div><b>${v.visits}</b><span>visits</span></div>` : ''}<div><b>${total}</b><span>page views</span></div><div><b>${Math.round(v.byDay.reduce((s, d) => s + vis(d), 0) / Math.max(1, v.byDay.length))}</b><span>visits a day on average</span></div>
-           <div><b>${Math.round(mob / total * 100)}%</b><span>on phones</span></div><div><b>${best ? vis(best) : 0}</b><span>visits on the busiest day${best ? ' · ' + new Date(best.ViewDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}</span></div></div>`;
+           <div><b>${total ? Math.round(mob / total * 100) : 0}%</b><span>on phones</span></div><div><b>${best ? vis(best) : 0}</b><span>visits on the busiest day${best ? ' · ' + new Date(best.ViewDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}</span></div></div>`;
     $('visitBody').innerHTML = total
       ? `${tiles}
          <h3>Visits in the last 7 days</h3>${week7(v.last7 || [])}
@@ -175,7 +175,11 @@ async function loadVisits(days = 30, attempt = 1) {
          ${membersBlock(v.members, today ? when : 'in this period')}
          ${reactsBlock(v.reacts || [], today ? when : 'in this period')}
          ${errorsBlock(v.errors || [], today ? when : 'in this period')}`
-      : `<p>No visits counted ${today ? when : 'in this period'}${isY ? '' : ' yet'}.</p>`;
+      // no visits yet (e.g. just after midnight): still show the basics – zero tiles, the last 7 days and the vote boxes (Dec 2026)
+      : `<p class="muted">No visits counted ${today ? when : 'in this period'}${isY ? '' : ' yet'}.</p>${tiles}
+         <h3>Visits in the last 7 days</h3>${week7(v.last7 || [])}
+         <div id="voteStats"></div>
+         <div id="aotyStats"></div>`;
     loadVoteStats(isY ? 'yesterday' : days);
     loadAotyStats(days);
   } catch {
