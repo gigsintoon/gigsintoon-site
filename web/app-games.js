@@ -40,7 +40,7 @@ async function showGuess() {
       <section class="board"><h2>${T.The} leaderboard</h2>
         <p class="muted" style="font-size:14px">Fewest guesses wins; time from opening the page breaks a tie. Adding your name is optional.</p>
         <div id="board">${boardHtml(g.board, g.admin)}</div></section>
-      ${g.lastBoard && g.lastBoard.length ? `<p class="muted">${T.last}'s winner${g.lastBoard.length > 1 ? 's' : ''}: ${g.lastBoard.map((e, i) => `${['🥇', '🥈', '🥉'][i]} <b>${esc(e.name)}</b> (${e.guesses} guess${e.guesses === 1 ? '' : 'es'}, ${fmtTime(e.ms)})`).join(' &nbsp; ')}</p>` : ''}
+      ${g.lastBoard && g.lastBoard.length ? `<p class="muted">${T.last}'s winner${g.lastBoard.length > 1 ? 's' : ''}: ${g.lastBoard.map((e, i) => `${['🥇', '🥈', '🥉'][i]} <b>${esc(e.name)}</b> (${e.guesses} guess${e.guesses === 1 ? '' : 'es'}, ${fmtTime(e.ms)})`).join(' &nbsp; ')}${g.lastCount > g.lastBoard.length ? ` &nbsp;and ${g.lastCount - g.lastBoard.length} more` : ''}</p>` : ''}
       ${last && last.tally.tries ? `<h2>${T.last}'s answer</h2>
         <div class="fav"><img src="${esc(thumb(last.cover))}" alt="" loading="lazy"><div><button class="artist" data-band="${last.bandId}">${esc(last.artist)}</button>
         <div class="title">${esc(last.title)} (${last.year})</div><div class="meta">${last.tally.correct} of ${last.tally.tries} guessed it</div></div></div>` : ''}`;
