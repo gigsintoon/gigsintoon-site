@@ -41,7 +41,7 @@ app.http('guess', {
         if (b.board) {
           if (b.remove && isOwner(request)) {
             await removeScore(week, String(b.remove));
-            return json({ ok: true, board: boardTop(await scoresFor(week)) });
+            return json({ ok: true, board: boardTop(await scoresFor(week), 1000) });
           }
           const w = readTok(b.win);
           if (!w || !w.win || w.w !== week) return json({ ok: false, error: 'That win has expired – have another go tomorrow!' }, 400);
@@ -52,7 +52,7 @@ app.http('guess', {
           if (!(await addScore(week, w.id, name, w.n, Math.min(w.ms, 2e9)))) return json({ ok: false, error: "You're already on the board!" }, 400);
           const list = await scoresFor(week);
           const ranked = list;
-          return json({ ok: true, place: ranked.findIndex(e => e.id === w.id) + 1, of: list.length, board: boardTop(list) });
+          return json({ ok: true, place: ranked.findIndex(e => e.id === w.id) + 1, of: list.length, board: boardTop(list, 1000) });
         }
         const tk = readTok(b.token);
         const started = tk && tk.w === week ? tk : { w: week, t: Date.now(), n: 0, x: true };
@@ -73,9 +73,10 @@ app.http('guess', {
       const tw = p.Title.trim().split(/\s+/);
       const hints = { titleLetter: p.Title.replace(/^the\s+/i, '').charAt(0).toUpperCase(), titleWords: tw.length,
                       bandWords: p.Artist.trim().split(/\s+/).length, month: p.ReleaseMonth };
-      const board = boardTop(await scoresFor(week));
-      const lastBoard = boardTop(await scoresFor(last), 3);
-      return json({ week, day: week, id: p.ReleaseId, year: p.ReleaseYear, type: p.ReleaseType, letter, hints, tally, board, lastBoard,
+      // Everyone who got it right and added their name (30 Dec 2026, was top 10); yesterday's line keeps the top 3 + a count
+      const board = boardTop(await scoresFor(week), 1000);
+      const lastAll = await scoresFor(last), lastBoard = boardTop(lastAll, 3), lastCount = lastAll.length;
+      return json({ week, day: week, id: p.ReleaseId, year: p.ReleaseYear, type: p.ReleaseType, letter, hints, tally, board, lastBoard, lastCount,
                     token: signTok({ w: week, t: Date.now(), n: 0 }), admin: isOwner(request),
                     lastWeek: lp ? { artist: lp.Artist, title: lp.Title, year: lp.ReleaseYear, cover: lp.CoverUrl, bandId: lp.BandId, tally: lt } : null });
     } catch (err) { return fail(context, err); }
