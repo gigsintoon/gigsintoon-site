@@ -6,6 +6,9 @@
   if (location.pathname !== '/' && location.pathname !== '/index.html') return;
   var p = new URLSearchParams(location.search);
   if (p.has('nr')) return;   // sent here by a short link's fallback page – stay put
+  // Menu pages (31 Dec 2026): /?page=week -> /week (also favourites, stats, guess), when nothing else is in the address
+  var pg = p.get('page');
+  if (pg && /^(week|favourites|stats|guess)$/.test(pg) && Array.from(p.keys()).length === 1) { location.replace('/' + pg + location.hash); return; }
   var map = { gig: 'gig', band: 'band', date: 'day', year: 'year' };
   for (var k in map) {
     var v = p.get(k);

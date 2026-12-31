@@ -25,6 +25,22 @@
       "rewrite": "/api/share"
     },
     {
+      "route": "/week",
+      "rewrite": "/api/share"
+    },
+    {
+      "route": "/favourites",
+      "rewrite": "/api/share"
+    },
+    {
+      "route": "/stats",
+      "rewrite": "/api/share"
+    },
+    {
+      "route": "/guess",
+      "rewrite": "/api/share"
+    },
+    {
       "route": "/.auth/*",
       "allowedRoles": [
         "anonymous",

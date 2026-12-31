@@ -26,6 +26,8 @@ try { const ssr = document.getElementById('ssr'); if (ssr) ssr.remove(); } catch
 // Short links (/band/1343, /gig/112, /day/12-21, /year/1997 from 22 Dec 2026) are now full pages with their own search-engine tags (21 Dec 2026).
 // Switch the address to the usual form so the rest of the site works as before, and note the short link for the visit counter.
 (() => {
+  const pm = /^\/(week|favourites|stats|guess)\/?$/.exec(location.pathname);   // menu short links (31 Dec 2026)
+  if (pm) { history.replaceState(history.state, '', `/?page=${pm[1]}${location.search ? '&' + location.search.slice(1) : ''}${location.hash}`); return; }
   const m = /^\/(band|gig|day|year)\/([\w-]{1,10})\/?$/.exec(location.pathname);
   if (!m) return;
   try { sessionStorage.setItem('landing', JSON.stringify({ p: `/${m[1]}/${m[2]}`, r: document.referrer, t: Date.now() })); } catch { /* ignore */ }

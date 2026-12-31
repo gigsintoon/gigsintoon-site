@@ -355,7 +355,7 @@ app.http('share', {
     // The address the visitor (or crawler) asked for, e.g. https://www.gigsintoon.co.uk/gig/150
     let path = '';
     try { path = new URL(request.headers.get('x-ms-original-url') || '', BASE).pathname; } catch { }
-    if (!/^\/(gig|day|band|year)\/|^\/aoty\/?$/.test(path)) path = '/' + String(request.query.get('p') || '').replace(/^\/+/, '');
+    if (!/^\/(gig|day|band|year)\/|^\/(aoty|week|favourites|stats|guess)\/?$/.test(path)) path = '/' + String(request.query.get('p') || '').replace(/^\/+/, '');
     // Albums of the year (Dec 2026): /aoty -> the nominations page, with its own preview card
     if (/^\/aoty\/?$/.test(path)) {
       const a = await api('/api/aoty') || {};
@@ -365,6 +365,22 @@ app.http('share', {
         : { target: '/?page=aoty', title: `What were your albums of ${y}? – Gigs in toon`, description: `Nominate up to ${a.max || 5} albums of ${y} – pick from my collection or type in your own. Nominations close 28 December; the results are revealed on New Year's Eve.` };
       c.image = `${BASE}/api/card/aoty/open.jpg`; c.card = true; c.imageAlt = `Gigs in toon: What were your albums of ${y}? Nominate up to 5`;
       return { status: 200, body: page(c, BASE + '/aoty'), headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600' } };
+    }
+    // Menu pages (31 Dec 2026): Google listed /?page=week, /?page=stats and /?page=guess as copies of the home page
+    // ("Duplicate, Google chose different canonical than user"), because the address sent the plain index.html.
+    // Their short links are now full pages with their own title, description and canonical, like /band/N.
+    const pm = /^\/(week|favourites|stats|guess)\/?$/.exec(path);
+    if (pm) {
+      const P = {
+        week: ['This week in music – Gigs in toon', 'Releases from my collection on each day of the coming week.'],
+        favourites: ['Favourites – Gigs in toon', 'My all-time favourite albums and gigs from the collection, plus the followers\' favourites.'],
+        stats: ['Collection stats – Gigs in toon', 'Facts and figures from my music collection and gig memories.'],
+        guess: ['Guess the Cover – daily album cover quiz – Gigs in toon', 'A daily album cover quiz from my collection – can you name the band and the album?']
+      }[pm[1]];
+      const short = '/' + pm[1], html = await indexHtml(), c = { title: P[0], description: P[1], target: '/?page=' + pm[1] };
+      if (html) return { status: 200, body: request.method === 'HEAD' ? '' : fullPage(html, c, BASE + short, short),
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' } };
+      return { status: 200, body: page(c, BASE + short), headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600' } };
     }
     const m = /^\/(gig|day|band|year)\/([\w-]{1,10})\/?$/.exec(path);
     const c = m ? await cardFor(m[1], m[2]) : { target: '/' };
