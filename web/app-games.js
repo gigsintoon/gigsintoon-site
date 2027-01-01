@@ -134,7 +134,7 @@ async function showFavourites(year) {
     const upcoming = fav.upcoming;
     const thisYear = new Date().getFullYear();
     const years = fav.years.filter(y => y.year <= thisYear);   // future years stay hidden until they arrive
-    const pick = years.find(y => String(y.year) === String(year)) || years.find(y => y.year === 2025) || years[0];
+    const pick = years.find(y => String(y.year) === String(year)) || years.find(y => y.kind !== 'upcoming' && (y.albums || []).length) || years[0]   // the latest year with a list (2026 from 1 Jan 2027);
     $('favYears').innerHTML = years.map(y =>
       `<button type="button" class="yearbtn${y === pick ? ' on' : ''}" data-favyear="${y.year}">${y.year}${y.kind === 'upcoming' ? ' (upcoming)' : ''}</button>`).join('');
     const title = pick.kind !== 'upcoming' && !pick.ranked && !/particular order/i.test(pick.title)

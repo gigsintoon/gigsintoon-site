@@ -38,7 +38,6 @@
         <a id="navStats" data-nav="statsView" href="/?page=stats">Stats</a>
         <a id="navGuess" data-nav="guessView" href="/?page=guess">Cover quiz</a>
         <a id="navVote" data-nav="voteView" href="/?page=vote">Vote</a>
-        <a id="navAoty" data-nav="aotyView" href="/?page=aoty">AOTY 2026</a>
       </nav>
       <form id="searchForm" class="search" role="search" hidden style="display:none"><!-- band search switched off for now (Nov 2026) to keep database wake-ups down -->
         <input id="searchBox" type="search" placeholder="Search bands…" autocomplete="off" aria-label="Search bands">
@@ -135,7 +134,13 @@
     </section>
 
     <section id="upcomingView" hidden>
-      <h1>🎟️ Upcoming gigs</h1>
+      <h1>Upcoming</h1>
+      <div class="years uptabs" role="tablist"><button type="button" class="yearbtn on" data-uptab="gigs" role="tab">🎟️ Gigs</button><button type="button" class="yearbtn" data-uptab="releases" role="tab">💿 Releases</button></div>
+      <div id="upRelPane" hidden>
+      <p class="muted">New albums, EPs and singles on the way from bands in the collection. Each one shows up on its day once it's out.</p>
+      <div id="upRelBody"><p class="muted">Loading…</p></div>
+      </div>
+      <div id="upGigPane">
       <p class="muted">Gigs I'm going to – come and say hello! After the night, each one becomes a gig memory with photos and the setlist.</p>
       <div class="upgrid">
       <div id="upcomingBody"><p class="muted">Loading…</p></div>
@@ -154,6 +159,7 @@
           <p id="recMsg" class="muted" role="status"></p>
         </form>
       </aside>
+      </div>
       </div>
     </section>
     <section id="lovedView" hidden>

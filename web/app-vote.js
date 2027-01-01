@@ -213,9 +213,27 @@ document.addEventListener('keydown', e => {
 // (The home page "Coming up" box was removed on 22 Dec 2026 – upcoming gigs have their own page.)
 
 // Upcoming gigs page (22 Dec 2026): every future gig Michael is going to, with the poster where there is one.
-async function showUpcoming() {
+// Two tabs from 1 Jan 2027: Gigs and Releases (new releases on the way, as on the Favourites "upcoming" year)
+async function showUpcoming(tab) {
   showOnly('upcomingView');
-  nav('/?page=upcoming');
+  const rel = tab === 'releases';
+  nav(rel ? '/?page=upcoming&tab=releases' : '/?page=upcoming');
+  document.querySelectorAll('[data-uptab]').forEach(b => b.classList.toggle('on', (b.dataset.uptab === 'releases') === rel));
+  $('upRelPane').hidden = !rel; $('upGigPane').hidden = rel;
+  if (rel) {
+    setMeta('Upcoming releases', 'New albums, EPs and singles on the way from bands in the Gigs in toon collection.');
+    const box = $('upRelBody');
+    try {
+      const fav = await api('favourites');
+      const list = (fav.upcoming || []);
+      if (!list.length) { box.innerHTML = '<p class="empty">Nothing announced yet – check back soon!</p>'; return; }
+      const month = r => new Date(String(r.ReleaseDate).slice(0, 10) + 'T12:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+      const groups = [];
+      list.forEach(r => { const m = month(r); if (!groups.length || groups[groups.length - 1].m !== m) groups.push({ m, rs: [] }); groups[groups.length - 1].rs.push(r); });
+      box.innerHTML = groups.map(g => `<h2>${esc(g.m)}</h2><div class="grid">${g.rs.map(r => releaseCard(r, { showDate: true })).join('')}</div>`).join('');
+    } catch { box.innerHTML = '<p class="muted">Couldn\'t load the upcoming releases just now.</p>'; }
+    return;
+  }
   setMeta('Upcoming gigs', "Gigs you'll find Gigs in toon at – come and say hello.");
   const body = $('upcomingBody');
   try {
@@ -233,6 +251,11 @@ async function showUpcoming() {
     </article>`).join('')}</div>`;
   } catch { body.innerHTML = '<p class="muted">Couldn\'t load the upcoming gigs just now.</p>'; }
 }
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-uptab]');
+  if (t) showUpcoming(t.dataset.uptab);
+});
 
 // Recommend a gig (22 Dec 2026): goes to Michael's Messages (via the contact form API, topic "Gig recommendation").
 document.addEventListener('submit', async e => {
