@@ -47,7 +47,7 @@ function route() {
   else if (p.get('band')) showBand(p.get('band'));
   else if (p.get('page') === 'favourites') showFavourites(p.get('year'));
   else if (p.get('page') === 'followers') showFollowersFavs();
-  else if (p.get('page') === 'upcoming') showUpcoming();   // upcoming gigs page (22 Dec 2026)   // followers' favourites page (Dec 2026)
+  else if (p.get('page') === 'upcoming') showUpcoming(p.get('tab'));   // upcoming gigs page (22 Dec 2026)   // followers' favourites page (Dec 2026)
   else if (p.get('page') === 'years' || p.get('year')) showYear(p.get('year'));
   else if (p.get('page') === 'stats') showStats();
   else if (p.get('page') === 'week') showWeek();
