@@ -52,7 +52,7 @@ async function youtubeData() {
   const key = process.env.YOUTUBE_API_KEY; if (!key) throw new Error('YOUTUBE_API_KEY is not set');
   const yt = async (path) => { const r = await fetch('https://www.googleapis.com/youtube/v3/' + path + '&key=' + encodeURIComponent(key), { signal: AbortSignal.timeout(20000) });
     const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error('YouTube API ' + r.status + ': ' + ((d.error && d.error.message) || '')); return d; };
-  const ch = await yt('channels?part=statistics,contentDetails&forHandle=%40michaelboyle3064');
+  const ch = await yt('channels?part=statistics,contentDetails&forHandle=%40gigsintoon');
   const c = ch.items && ch.items[0]; if (!c) throw new Error('channel not found');
   const st = c.statistics || {}, uploads = c.contentDetails.relatedPlaylists.uploads;
   const ids = []; let page = '';

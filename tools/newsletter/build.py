@@ -18,6 +18,7 @@ if len(big)<4: big+= [r for r in rels if r.get('CoverUrl') and r not in big][:4-
 week=get('/api/week')['days']
 fav=get('/api/favourites'); up=(fav.get('upcoming') or [])[:4]
 league=get('/api/guess?league=week')
+gq=get('/api/guess')
 atts=[]; 
 def img(url, name):
     MB='https://gigsintoonmedia.blob.core.windows.net/media/'
@@ -49,6 +50,8 @@ wk=''.join(f'''<tr><td style="padding:6px 0;border-bottom:1px solid #e2e4e8;font
 lg=''.join(f'<tr><td style="padding:4px 0;font:14px Arial,sans-serif;color:#16171a">{["🥇","🥈","🥉"][i] if i<3 else i+1} {e(t["name"])}</td><td align="right" style="font:14px Arial,sans-serif;color:#5b5f66">{t["points"]} pts</td></tr>' for i,t in enumerate(league.get('table',[])[:5]))
 upl=''.join(f'<li style="margin:0 0 6px">{e(r["Artist"])} – <b>{e(r["Title"])}</b> <span style="color:#5b5f66">({datetime.date.fromisoformat(r["ReleaseDate"][:10]).day} {MON[int(r["ReleaseDate"][5:7])-1]})</span></li>' for r in up)
 SEP='<tr><td style="padding:28px 24px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td height="1" style="height:1px;line-height:1px;font-size:1px;background:#e2e4e8">&nbsp;</td><td width="48" height="3" bgcolor="#e8b04a" style="width:48px;height:3px;line-height:3px;font-size:1px;background:#e8b04a">&nbsp;</td><td height="1" style="height:1px;line-height:1px;font-size:1px;background:#e2e4e8">&nbsp;</td></tr></table></td></tr>'
+_g=Image.open(io.BytesIO(urllib.request.urlopen(f"{B}/api/guess-image/{gq['day']}.jpg",timeout=60).read())).crop((110,100,970,960)); _b=io.BytesIO(); _g.save(_b,'JPEG')
+gimg=save(_b.getvalue(),'guess',1.0,440)
 vids=get('/api/youtube/latest?days=7')[:6]
 vc=[]
 for v in vids:
@@ -64,7 +67,7 @@ vrows=''.join('<tr>'+''.join(vc[i:i+per])+'</tr>' for i in range(0,len(vc),per))
 sec=lambda t, first=False: ('' if first else SEP)+f'<tr><td style="padding:{24 if not first else 28}px 24px 8px;font:700 20px Arial,sans-serif;color:#16171a">{t}</td></tr>'
 H=f'''<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>This week on Gigs in toon</title></head>
 <body style="margin:0;background:#eef0f3">
-<div style="display:none;max-height:0;overflow:hidden">Big anniversaries, what's coming this week and the Guess the Cover league.</div>
+<div style="display:none;max-height:0;overflow:hidden">Big anniversaries, today's mystery cover, the league and new live videos.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef0f3"><tr><td align="center" style="padding:20px 10px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden">
 <tr><td bgcolor="#141518" style="padding:24px 24px 6px;background:#141518;border-bottom:3px solid #e8b04a">
@@ -76,18 +79,29 @@ H=f'''<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><meta name="
 {sec('📅 Coming up this week')}
 <tr><td style="padding:0 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">{wk}</table>
 <p style="margin:10px 0 0;font:13px Arial,sans-serif;color:#5b5f66">No spoilers – each day's releases appear on the site and socials on the day.</p></td></tr>
-{sec('🏆 Guess the Cover league')}
+{sec('🕵️ Guess today\'s cover')}
+<tr><td style="padding:0 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#141518" style="background:#141518;border-radius:12px"><tr>
+<td width="46%" valign="middle" style="padding:16px"><a href="{B}/guess?utm_source=newsletter"><img src="{gimg}" width="220" height="220" alt="Today's mystery cover, blurred" style="display:block;width:100%;max-width:220px;height:auto;border-radius:8px"></a></td>
+<td valign="middle" style="padding:16px 18px 16px 4px;font:14px/1.5 Arial,sans-serif;color:#c9ccd1">
+<p style="margin:0 0 8px;font:800 20px/1.25 Arial,sans-serif;color:#ffffff">Can you name it in <span style="color:#e8b04a">one guess?</span></p>
+<p style="margin:0 0 4px">📅 Released in <b style="color:#ffffff">{gq['year']}</b></p>
+<p style="margin:0 0 4px">💿 {e(gq.get('type') or 'Release')}</p>
+<p style="margin:0 0 4px">🔤 Band starts with <b style="color:#ffffff">{e(gq.get('letter') or '?')}</b></p>
+<p style="margin:0 0 14px">🎯 {gq.get('tally',{}).get('correct',0)} right so far today</p>
+<a href="{B}/guess?utm_source=newsletter" style="display:inline-block;background:#e8b04a;color:#111;font:700 15px Arial,sans-serif;padding:11px 18px;border-radius:8px;text-decoration:none">Play now ›</a>
+<p style="margin:10px 0 0;font:12px Arial,sans-serif;color:#8d9198">A new cover every day. Keep your streak going 🔥</p></td></tr></table></td></tr>
+{sec('🏆 This week\'s league')}
 <tr><td style="padding:0 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">{lg}</table>
-<p style="margin:14px 0 0"><a href="{B}/guess?utm_source=newsletter" style="display:inline-block;background:#e8b04a;color:#111;font:700 15px Arial,sans-serif;padding:11px 18px;border-radius:8px;text-decoration:none">Play today's cover</a></p></td></tr>
+<p style="margin:10px 0 0;font:13px Arial,sans-serif;color:#5b5f66">10 points for the fastest right answer each day, down to 1 point for everyone who gets it and adds a name.</p></td></tr>
 {sec('💿 New releases on the way')}
 <tr><td style="padding:0 24px"><ul style="margin:0;padding-left:18px;font:14px/1.4 Arial,sans-serif;color:#16171a">{upl}</ul>
 <p style="margin:10px 0 0;font:14px Arial,sans-serif"><a href="{B}/?page=upcoming&amp;tab=releases&amp;utm_source=newsletter" style="color:#9a6a00;font-weight:700">See everything coming up ›</a></p></td></tr>
 {sec('▶️ New on YouTube this week')}
 <tr><td style="padding:0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">{vrows}</table></td></tr>
-<tr><td style="padding:4px 24px 0;font:14px/1.5 Arial,sans-serif;color:#2a2c31"><p style="margin:8px 0 0"><a href="https://www.youtube.com/@michaelboyle3064" style="display:inline-block;background:#d62d20;color:#ffffff;font:700 15px Arial,sans-serif;padding:11px 18px;border-radius:8px;text-decoration:none">See all the videos</a></p></td></tr>
+<tr><td style="padding:4px 24px 0;font:14px/1.5 Arial,sans-serif;color:#2a2c31"><p style="margin:8px 0 0"><a href="https://www.youtube.com/@gigsintoon" style="display:inline-block;background:#d62d20;color:#ffffff;font:700 15px Arial,sans-serif;padding:11px 18px;border-radius:8px;text-decoration:none">See all the videos</a></p></td></tr>
 {SEP}
 <tr><td style="padding:20px 24px 24px;font:13px/1.5 Arial,sans-serif;color:#5b5f66">
-<p style="margin:0 0 8px"><a href="{B}/?utm_source=newsletter" style="color:#9a6a00;font-weight:700">gigsintoon.co.uk</a> · <a href="https://x.com/gigsintoon" style="color:#5b5f66">X</a> · <a href="https://bsky.app/profile/gigsintoon.bsky.social" style="color:#5b5f66">Bluesky</a> · <a href="https://www.instagram.com/gigsintoon" style="color:#5b5f66">Instagram</a> · <a href="https://www.youtube.com/@michaelboyle3064" style="color:#5b5f66">YouTube</a></p>
+<p style="margin:0 0 8px"><a href="{B}/?utm_source=newsletter" style="color:#9a6a00;font-weight:700">gigsintoon.co.uk</a> · <a href="https://x.com/gigsintoon" style="color:#5b5f66">X</a> · <a href="https://bsky.app/profile/gigsintoon.bsky.social" style="color:#5b5f66">Bluesky</a> · <a href="https://www.instagram.com/gigsintoon" style="color:#5b5f66">Instagram</a> · <a href="https://www.youtube.com/@gigsintoon" style="color:#5b5f66">YouTube</a></p>
 <p style="margin:0">You're getting this because you signed up on Gigs in toon. <a href="#" style="color:#5b5f66">Unsubscribe</a> (link added when sign-ups go live).</p>
 <p style="margin:8px 0 0;color:#9a6a00">TEST – sent to Michael only.</p></td></tr>
 </table></td></tr></table></body></html>'''
