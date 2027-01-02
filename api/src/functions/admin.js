@@ -145,13 +145,19 @@ app.http('adminMediaDelete', {
         paths = [];
         for await (const b of mediaContainer().listBlobsFlat()) if (/\.txt$/i.test(b.name)) paths.push(b.name);
       }
+      // { "prefix": "gig videos/" } (2 Jan 2027) -> every file in that one folder (folder name must end with /)
+      let byPrefix = false;
+      if (typeof body.prefix === 'string' && /^[^./][^.]*\/$/.test(body.prefix)) {
+        paths = []; byPrefix = true;
+        for await (const b of mediaContainer().listBlobsFlat({ prefix: body.prefix })) paths.push(b.name);
+      }
       const inUse = await S.imagePathsInUse();
       const c = mediaContainer();
       const result = { deleted: [], wouldDelete: [], notFound: [], keptInUse: [] };
-      const listed = body.allTextFiles === true;   // names came straight from storage, so they exist
+      const listed = body.allTextFiles === true || byPrefix;   // names came straight from storage, so they exist
       const todo = [];
       for (const p of paths) {
-        if (listed && !/\.txt$/i.test(p)) continue;
+        if (body.allTextFiles === true && !/\.txt$/i.test(p)) continue;
         if (inUse.has(p)) { result.keptInUse.push(p); continue; }
         todo.push(p);
       }
