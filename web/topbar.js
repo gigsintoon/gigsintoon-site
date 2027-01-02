@@ -4,7 +4,7 @@
   if (!bar) return;
   const here = location.pathname.replace(/\.html$/, '').replace(/\/$/, '');
   // One row, short names, no dropdowns (22 Dec 2026). About/Contact live in the footer; Followers' favourites is in the admin bar for now.
-  const links = [['On this day', '/'], ['This week', '/?page=week'], ['Favourites', '/?page=favourites'], ['Upcoming', '/?page=upcoming'], ['Stats', '/?page=stats'], ['Cover quiz', '/?page=guess'], ['Vote', '/?page=vote'], ['AOTY 2026', '/?page=aoty']];
+  const links = [['On this day', '/'], ['This week', '/?page=week'], ['Favourites', '/?page=favourites'], ['Upcoming', '/?page=upcoming'], ['Stats', '/?page=stats'], ['Cover quiz', '/?page=guess'], ['Vote', '/?page=vote']];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   bar.innerHTML = `<a class="brand" href="/">Gigs in <span>toon</span></a>
     <nav class="nav">${links.map(([t, h]) => `<a href="${h}"${h === here ? ' class="on" aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
