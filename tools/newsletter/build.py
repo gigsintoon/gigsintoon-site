@@ -52,12 +52,15 @@ SEP='<tr><td style="padding:28px 24px 0"><table role="presentation" width="100%"
 vids=get('/api/youtube/latest?days=7')[:6]
 vc=[]
 for v in vids:
-    src=save(urllib.request.urlopen(v['thumb'],timeout=30).read(),'video',16/9,472)
+    short=v.get('short')
+    src=save(urllib.request.urlopen(v['thumb'],timeout=30).read(),'video',9/16 if short else 16/9,320 if short else 472)
     t=v['title'].split(' | ')
-    vc.append(f'''<td width="50%" valign="top" style="padding:8px"><a href="{v['url']}" style="text-decoration:none;color:#16171a"><img src="{src}" width="236" height="133" alt="{e(v['title'])}" style="display:block;width:100%;max-width:236px;height:auto;border-radius:8px">
-<p style="margin:8px 0 2px;font:700 14px/1.3 Arial,sans-serif;color:#16171a">▶ {e(t[0])}</p>
+    w,h=(152,270) if short else (236,133)
+    vc.append(f'''<td width="{33 if short else 50}%" valign="top" style="padding:6px"><a href="{v['url']}" style="text-decoration:none;color:#16171a"><img src="{src}" width="{w}" height="{h}" alt="{e(v['title'])}" style="display:block;width:100%;max-width:{w}px;height:auto;border-radius:8px">
+<p style="margin:6px 0 2px;font:700 13px/1.3 Arial,sans-serif;color:#16171a">▶ {e(t[0])}</p>
 <p style="margin:0;font:12px/1.3 Arial,sans-serif;color:#5b5f66">{e(t[1]) if len(t)>1 else ''}</p></a></td>''')
-vrows=''.join('<tr>'+''.join(vc[i:i+2])+'</tr>' for i in range(0,len(vc),2))
+per=3 if vids and all(v.get('short') for v in vids) else 2
+vrows=''.join('<tr>'+''.join(vc[i:i+per])+'</tr>' for i in range(0,len(vc),per))
 sec=lambda t, first=False: ('' if first else SEP)+f'<tr><td style="padding:{24 if not first else 28}px 24px 8px;font:700 20px Arial,sans-serif;color:#16171a">{t}</td></tr>'
 H=f'''<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>This week on Gigs in toon</title></head>
 <body style="margin:0;background:#eef0f3">
