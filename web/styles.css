@@ -484,3 +484,6 @@ body.noscroll{overflow:hidden}
 .rshare{margin-left:auto;font-size:13px;padding:4px 10px;min-height:32px}
 .gstreak{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.gstreak div{background:var(--card,#1c1d21);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:84px;text-align:center}.gstreak b{display:block;font-size:22px;color:var(--accent)}.gstreak span{font-size:12px;color:var(--muted)}
 .league{margin-top:8px}
+
+/* 2 Jan 2027: keyboard focus on release write-ups */
+.card .writeup:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}

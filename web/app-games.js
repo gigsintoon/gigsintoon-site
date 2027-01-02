@@ -29,7 +29,7 @@ async function showGuess() {
         <div class="gside">
           <p class="lead">Can you name ${T.the} mystery cover? Guess the band or the title.</p>
           <ul id="clues" class="clues"><li>${CLUES[0]}</li></ul>
-          <form id="guessForm" class="gform"><input name="guess" placeholder="Band or title…" autocomplete="off" maxlength="120" required>
+          <form id="guessForm" class="gform"><input name="guess" aria-label="Your guess: band or title" placeholder="Band or title…" autocomplete="off" maxlength="120" required>
             <button class="btn" type="submit">Guess</button></form>
           <p id="guessResult" class="muted" role="status">${g.tally.tries ? `${g.tally.correct} of ${g.tally.tries} guesses right so far ${T.now}.` : `Be the first to have a go ${T.now}!`}</p>
           <p class="muted" style="font-size:14px">Every wrong guess makes the cover a bit clearer and gives you another clue. ${T.next}</p>
