@@ -52,6 +52,7 @@ function route() {
   else if (p.get('page') === 'stats') showStats();
   else if (p.get('page') === 'week') showWeek();
   else if (p.get('venue')) showVenue(p.get('venue'));
+  else if (p.get('page') === 'venues') showVenues();
   else if (p.get('page') === 'guess') showGuess();
   else if (p.get('page') === 'surprise') showSurprise();
   else if (p.get('page') === 'vote') showVote();

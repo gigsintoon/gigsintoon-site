@@ -37,13 +37,20 @@ async function showGuess() {
           <div id="boardJoin"></div>
         </div>
       </div>
+      <div id="gstreak"></div>
       <section class="board"><h2>${T.The} leaderboard</h2>
         <p class="muted" style="font-size:14px">Fewest guesses wins; time from opening the page breaks a tie. Adding your name is optional.</p>
         <div id="board">${boardHtml(g.board, g.admin)}</div></section>
+      ${daily ? `<section class="board league"><h2>🏆 League</h2>
+        <div class="years"><button type="button" class="yearbtn on" data-league="week">This week</button><button type="button" class="yearbtn" data-league="month">This month</button></div>
+        <p class="muted" style="font-size:14px">Points from each day's leaderboard: 10 for first, then 8, 6, 5, 4, 3 and 2, and 1 point for everyone else who gets it and adds their name. Use the same name each day!</p>
+        <div id="leagueBody"><p class="muted">Loading…</p></div></section>` : ''}
       ${g.lastBoard && g.lastBoard.length ? `<p class="muted">${T.last}'s winner${g.lastBoard.length > 1 ? 's' : ''}: ${g.lastBoard.map((e, i) => `${['🥇', '🥈', '🥉'][i]} <b>${esc(e.name)}</b> (${e.guesses} guess${e.guesses === 1 ? '' : 'es'}, ${fmtTime(e.ms)})`).join(' &nbsp; ')}${g.lastCount > g.lastBoard.length ? ` &nbsp;and ${g.lastCount - g.lastBoard.length} more` : ''}</p>` : ''}
       ${last && last.tally.tries ? `<h2>${T.last}'s answer</h2>
         <div class="fav"><img src="${esc(thumb(last.cover))}" alt="" loading="lazy"><div><button class="artist" data-band="${last.bandId}">${esc(last.artist)}</button>
         <div class="title">${esc(last.title)} (${last.year})</div><div class="meta">${last.tally.correct} of ${last.tally.tries} guessed it</div></div></div>` : ''}`;
+    window._guessDay = g.day;
+    if (daily) { streakBox(g.day); loadLeague('week'); }
     const img = document.querySelector('.gcover img');
     BLUR.slice(1).forEach(b => { const p = new Image(); p.src = `/api/teaser/${g.id}?b=${b}`; });
     let done = false;   // stops a double tap/second submit revealing twice (Safari error, 12 Dec 2026)
@@ -54,6 +61,7 @@ async function showGuess() {
       $('guessResult').innerHTML = `${text} <b>${esc(a.artist)} – ${esc(a.title)}</b> (${a.year}). <a href="/day/${String(a.month).padStart(2, '0')}-${String(a.day).padStart(2, '0')}">See it on its day</a>${a.bandId ? ` · <a href="/band/${a.bandId}">More from ${esc(a.artist)}</a>` : ''}
         <p class="discover">🎧 New to you? Why not give it a listen today!</p>${a.releaseId ? `<div class="listen" data-rid="${a.releaseId}" hidden></div>` : ''}`;
       $('guessForm')?.remove(); $('giveUp')?.remove();
+      if (daily) { recordPlay(g.day, won, wrong + (won ? 1 : 0)); streakBox(g.day); }
       shareButton(won, wrong, Date.now() - started, daily);
     };
     $('guessForm').addEventListener('submit', async e => {
@@ -85,7 +93,8 @@ function shareButton(won, wrong, ms, daily) {
   const d = new Date(), when = daily ? `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}` : 'this week';
   const grid = '🟥'.repeat(Math.min(wrong, 8)) + (won ? '🟩' : '❌');
   const line = won ? `Got it in ${wrong + 1} guess${wrong ? 'es' : ''} ⏱ ${fmtTime(ms)}` : `Beaten after ${wrong} guesses`;
-  const text = `🎵 Guess the Cover – ${when}\n${grid}\n${line}\nCan you beat me? 👉 www.gigsintoon.co.uk/?page=guess`;
+  const st = daily ? guessStreaks(window._guessDay || new Date().toISOString().slice(0, 10)) : null;
+  const text = `🎵 Guess the Cover – ${when}\n${grid}\n${line}${st && st.streak > 1 ? `\n🔥 ${st.streak}-day streak` : ''}\nCan you beat me? 👉 www.gigsintoon.co.uk/guess`;
   $('guessResult').insertAdjacentHTML('afterend', `<div class="gshare"><button type="button" class="btn" id="shareGuess">📤 Share my result</button>
     <span id="shareMsg" class="muted" role="status"></span></div>`);
   $('shareGuess').addEventListener('click', async () => {
@@ -210,3 +219,44 @@ function favList(list, ranked) {
         ${a.note ? `<div class="meta">${esc(a.note)}</div>` : ''}</div>
     </li>`).join('')}</ol>`;
 }
+
+// Streaks (2 Jan 2027): kept on this browser for now; members' accounts can carry them across devices later.
+// gstats = { "2027-01-02": { w: 1|0, n: guesses } }
+function guessPlays() { try { return JSON.parse(localStorage.getItem('gstats') || '{}') || {}; } catch { return {}; } }
+function recordPlay(day, won, n) {
+  const p = guessPlays(); if (p[day]) return;
+  p[day] = { w: won ? 1 : 0, n };
+  const keys = Object.keys(p).sort(); while (keys.length > 400) delete p[keys.shift()];
+  try { localStorage.setItem('gstats', JSON.stringify(p)); } catch { /* ignore */ }
+}
+function guessStreaks(today) {
+  const p = guessPlays(), days = Object.keys(p).sort();
+  const prev = k => new Date(new Date(k + 'T12:00:00Z').getTime() - 86400000).toISOString().slice(0, 10);
+  let streak = 0, k = p[today] ? today : prev(today);
+  while (p[k] && p[k].w) { streak++; k = prev(k); }
+  let best = 0, run = 0, last = null;
+  for (const d of days) { if (p[d].w && last && prev(d) === last && run) run++; else run = p[d].w ? 1 : 0; if (!p[d].w) run = 0; best = Math.max(best, run); last = d; }
+  const wins = days.filter(d => p[d].w), avg = wins.length ? (wins.reduce((a, d) => a + (p[d].n || 1), 0) / wins.length) : 0;
+  return { played: days.length, wins: wins.length, streak, best: Math.max(best, streak), avg };
+}
+function streakBox(today) {
+  const el = $('gstreak'); if (!el) return;
+  const s = guessStreaks(today);
+  if (!s.played) { el.innerHTML = '<p class="muted" style="font-size:14px">🔥 Get it right on consecutive days to build a streak.</p>'; return; }
+  el.innerHTML = `<div class="gstreak" aria-label="Your Guess the Cover stats on this device">
+    <div><b>${s.streak}</b><span>day streak 🔥</span></div><div><b>${s.best}</b><span>best streak</span></div>
+    <div><b>${s.played}</b><span>played</span></div><div><b>${s.played ? Math.round(100 * s.wins / s.played) : 0}%</b><span>got it</span></div>
+    ${s.wins ? `<div><b>${s.avg.toFixed(1)}</b><span>avg guesses</span></div>` : ''}</div>`;
+}
+async function loadLeague(which) {
+  const box = $('leagueBody'); if (!box) return;
+  document.querySelectorAll('[data-league]').forEach(b => b.classList.toggle('on', b.dataset.league === which));
+  try {
+    const d = await fetch('/api/guess?league=' + which).then(r => r.json());
+    const t = d.table || [];
+    box.innerHTML = t.length ? `<ol class="lb">${t.map((e, i) => `<li><span class="lbn">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span><b>${esc(e.name)}</b>
+      <span class="lbs">${e.points} pt${e.points === 1 ? '' : 's'} · ${e.days} day${e.days === 1 ? '' : 's'}${e.wins ? ` · ${e.wins} win${e.wins === 1 ? '' : 's'}` : ''}</span></li>`).join('')}</ol>`
+      : '<p class="empty">No points yet – get today\'s cover and add your name to get on the board!</p>';
+  } catch { box.innerHTML = '<p class="muted">Couldn\'t load the league just now.</p>'; }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-league]'); if (b) loadLeague(b.dataset.league); });

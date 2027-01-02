@@ -44,8 +44,10 @@ document.addEventListener('click', e => {
   if (gg && !e.target.closest('[data-band]')) { showGig(gg.dataset.gig); return; }
   const fy = e.target.closest('[data-favyear]');
   if (fy) { showFavourites(fy.dataset.favyear); return; }
+  const vl = e.target.closest('[data-venues]');
+  if (vl) { e.preventDefault(); showVenues(); return; }
   const vb = e.target.closest('[data-venue]');
-  if (vb) { e.stopPropagation(); showVenue(vb.dataset.venue); return; }
+  if (vb) { e.preventDefault(); e.stopPropagation(); showVenue(vb.dataset.venue); return; }
   const wd = e.target.closest('[data-date]');
   if (wd) { e.preventDefault(); const [mm, dd] = wd.dataset.date.split('-').map(Number); showDay(new Date(Date.UTC(ukToday().getUTCFullYear(), mm - 1, dd))); return; }
   const yb = e.target.closest('[data-year]');

@@ -91,6 +91,43 @@ const gigLine = g => {
   const bands = Array.isArray(g.Bands) ? g.Bands.map(b => b.Name).join(', ') : (g.Bands || '');
   return `<li><a href="/gig/${g.GigId}">${esc(bands)} – ${esc(g.Venue || '')}, ${esc(niceDate(g.GigDate))}</a>${g.TourName ? ` <span>(${esc(g.TourName)})</span>` : ''}</li>`;
 };
+// Structured data in the HTML itself (2 Jan 2027): it used to be added only by the page script after loading,
+// which search engines read later and less reliably. Only what the page already shows is used.
+const SCHEMA = 'https://schema.org';
+const relLd = r => {
+  const single = /single/i.test(r.ReleaseType || '');
+  const o = { '@type': single ? 'MusicRecording' : 'MusicAlbum', name: r.Title, byArtist: { '@type': 'MusicGroup', name: r.Artist },
+    datePublished: r.ReleaseDate ? String(r.ReleaseDate).slice(0, 10) : undefined, image: r.CoverUrl || undefined };
+  if (!single) o.albumReleaseType = /\bEP\b/i.test(r.ReleaseType || '') ? `${SCHEMA}/EPRelease` : /compil/i.test(r.ReleaseType || '') ? `${SCHEMA}/CompilationAlbum` : `${SCHEMA}/AlbumRelease`;
+  return o;
+};
+const gigLdObj = g => {
+  const bands = Array.isArray(g.Bands) ? g.Bands.map(b => b.Name) : String(g.Bands || '').split(/,\s*/).filter(Boolean);
+  return { '@type': 'MusicEvent', name: `${bands.join(', ')}${g.Venue ? ' at ' + g.Venue : ''}`, startDate: String(g.GigDate).slice(0, 10),
+    eventStatus: `${SCHEMA}/EventScheduled`, eventAttendanceMode: `${SCHEMA}/OfflineEventAttendanceMode`,
+    location: { '@type': 'Place', name: g.Venue || 'Newcastle', address: { '@type': 'PostalAddress', addressLocality: g.City || 'Newcastle upon Tyne', addressCountry: 'GB' } },
+    performer: bands.map(n => ({ '@type': 'MusicGroup', name: n })), url: `${BASE}/gig/${g.GigId}`,
+    image: (g.Images || []).map(i => (typeof i === 'string' ? i : i.Url)).filter(Boolean).slice(0, 4) };
+};
+const itemList = (name, items) => ({ '@context': SCHEMA, '@type': 'ItemList', name, numberOfItems: items.length,
+  itemListElement: items.slice(0, 60).map((x, i) => ({ '@type': 'ListItem', position: i + 1, item: x })) });
+function ldFor(kind, key, c) {
+  const d = c.data || {};
+  try {
+    if (kind === 'day') return itemList(c.title, (d.releases || []).map(relLd));
+    if (kind === 'year') return itemList(c.title, (d.releases || []).map(relLd));
+    if (kind === 'gig') return { '@context': SCHEMA, ...gigLdObj(d), description: clip(d.WriteUp, 300) || c.description };
+    if (kind === 'band' && d.band) return { '@context': SCHEMA, '@type': 'MusicGroup', name: d.band.Name, url: `${BASE}/band/${key}`,
+      album: (d.releases || []).filter(r => !/single/i.test(r.ReleaseType || '')).slice(0, 60).map(relLd),
+      event: (d.gigs || []).slice(0, 30).map(gigLdObj) };
+    if (kind === 'venue' && d.venue) return { '@context': SCHEMA, '@type': 'MusicVenue', name: d.venue, url: `${BASE}/venue/${encodeURIComponent(d.venue)}`,
+      address: { '@type': 'PostalAddress', addressLocality: d.city || 'Newcastle upon Tyne', addressCountry: 'GB' },
+      event: (d.gigs || []).slice(0, 60).map(g => gigLdObj({ ...g, City: d.city })) };
+  } catch { /* no structured data */ }
+  return null;
+}
+const ldTag = ld => ld ? `<script type="application/ld+json" id="ld">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` : '';
+
 const ul = (items, max = 400) => items.length ? `<ul>${items.slice(0, max).join('')}</ul>` : '';
 function ssrBody(kind, key, c) {
   const d = c.data || {}, out = [];
@@ -123,6 +160,12 @@ function ssrBody(kind, key, c) {
     if (rel.length) out.push('<h2>Releases</h2>' + ul(rel.map(relLine)));
     if (gigs.length) out.push('<h2>Gig memories</h2>' + ul(gigs.map(gigLine)));
     out.push(`<p><a href="/year/${+key - 1}">${+key - 1}</a> · <a href="/year/${+key + 1}">${+key + 1}</a></p>`);
+  }
+  else if (kind === 'venue') {
+    const gigs = d.gigs || [];
+    out.push(`<h1>Gigs at ${esc(d.venue)}</h1>`, `<p>${esc(c.description)}</p>`);
+    if (gigs.length) out.push('<h2>Gig memories</h2>' + ul([...gigs].reverse().map(gigLine)));
+    out.push('<p><a href="/?page=venues">All venues</a></p>');
   }
   return out.length ? `<section id="ssr" class="ssr">${out.join('\n')}</section>` : '';
 }
@@ -158,7 +201,7 @@ function headTags(c, url, canonical) {
 ${image === DEFAULT_IMG || c.card ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : ''}
 <meta name="twitter:card" content="${big ? 'summary_large_image' : 'summary'}"><meta name="twitter:site" content="@gigsintoon">
 <meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}">
-<meta name="twitter:image" content="${esc(image)}">`;
+<meta name="twitter:image" content="${esc(image)}">${c.ld ? '\n' + ldTag(c.ld) : ''}`;
 }
 // The full site page for a short link: index.html with its general title/description/preview tags swapped for this page's
 function fullPage(html, c, url, canonical, body = '') {
@@ -355,7 +398,7 @@ app.http('share', {
     // The address the visitor (or crawler) asked for, e.g. https://www.gigsintoon.co.uk/gig/150
     let path = '';
     try { path = new URL(request.headers.get('x-ms-original-url') || '', BASE).pathname; } catch { }
-    if (!/^\/(gig|day|band|year)\/|^\/(aoty|week|favourites|stats|guess)\/?$/.test(path)) path = '/' + String(request.query.get('p') || '').replace(/^\/+/, '');
+    if (!/^\/(gig|day|band|year|venue)\/|^\/(aoty|week|favourites|stats|guess)\/?$/.test(path)) path = '/' + String(request.query.get('p') || '').replace(/^\/+/, '');
     // Albums of the year (Dec 2026): /aoty -> the nominations page, with its own preview card
     if (/^\/aoty\/?$/.test(path)) {
       const a = await api('/api/aoty') || {};
@@ -382,8 +425,29 @@ app.http('share', {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' } };
       return { status: 200, body: page(c, BASE + short), headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600' } };
     }
+    // Venue pages (2 Jan 2027): /venue/O2%20Academy -> every gig there, with its own title, canonical and structured data
+    const vm = /^\/venue\/([^/]{1,120})\/?$/.exec(path);
+    if (vm) {
+      let name = ''; try { name = decodeURIComponent(vm[1]).replace(/[-_]+/g, ' ').trim(); } catch { name = ''; }
+      const v = name ? await api(`/api/venue?name=${encodeURIComponent(name)}`) : null;
+      if (v && (v.gigs || []).length) {
+        const n = v.gigs.length, y0 = String(v.gigs[0].GigDate).slice(0, 4), y1 = String(v.gigs[n - 1].GigDate).slice(0, 4);
+        const bands = [...new Set(v.gigs.flatMap(g => String(g.Bands || '').split(/,\s*/)).filter(Boolean))];
+        const c = { target: `/?venue=${encodeURIComponent(v.venue)}`, data: v, title: `Gigs at ${v.venue} – Gigs in toon`,
+          description: clip(`${n} gig memor${n === 1 ? 'y' : 'ies'} at ${v.venue}${v.city ? ', ' + v.city : ''}${y0 === y1 ? ` in ${y0}` : ` from ${y0} to ${y1}`}, with photos and setlists – ${list(bands.slice(0, 6))}${bands.length > 6 ? ' and more' : ''}.`, 240) };
+        const img = v.gigs.flatMap(g => g.Images || []).find(u => !/gig(%20| )cards/i.test(u));
+        if (img) { c.image = img; c.photo = true; c.imageAlt = `Gig photo from ${v.venue}`; }
+        c.ld = ldFor('venue', '', c);
+        const short = `/venue/${encodeURIComponent(v.venue)}`, html = await indexHtml();
+        if (html) return { status: 200, body: request.method === 'HEAD' ? '' : fullPage(html, c, BASE + short, short, ssrBody('venue', '', c)),
+          headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' } };
+        return { status: 200, body: page(c, BASE + short), headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600' } };
+      }
+      return { status: 302, headers: { Location: '/?page=venues' } };
+    }
     const m = /^\/(gig|day|band|year)\/([\w-]{1,10})\/?$/.exec(path);
     const c = m ? await cardFor(m[1], m[2]) : { target: '/' };
+    if (m && c.title) c.ld = ldFor(m[1], m[2], c);
     if (m && c.title && m[1] !== 'year') { c.image = `${BASE}/api/card/${m[1]}/${m[2]}.jpg`; c.card = true; }   // branded preview picture
     if (m && c.title) {
       const short = `/${m[1]}/${m[2]}`, html = await indexHtml();
