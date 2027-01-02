@@ -1,0 +1,20 @@
+name: Social card tidy-up
+# Weekly (Sunday 03:40 UTC): removes branded social cards older than 60 days from media/social/.
+# Buffer keeps its own copy of every picture once a post is made (added 2 Jan 2027, Michael's request).
+on:
+  schedule:
+    - cron: '40 3 * * 0'
+  workflow_dispatch:
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tidy old social cards
+        env:
+          REPORT_KEY: ${{ secrets.REPORT_KEY }}
+        run: |
+          echo '{"calls":[{"route":"manage/social-prune","method":"POST","body":{"days":60}}]}' > body.json
+          curl -sS -m 230 --retry 2 --retry-delay 20 -H "x-report-key: $REPORT_KEY" -H 'Content-Type: application/json' \
+            --data-binary @body.json "https://www.gigsintoon.co.uk/api/nightly/owner" -o out.json -w "HTTP %{http_code}\n"
+          python3 -m json.tool out.json
+          python3 -c 'import json; o=json.load(open("out.json")); assert o.get("ok"), o'
