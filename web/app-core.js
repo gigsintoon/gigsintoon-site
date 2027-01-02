@@ -192,7 +192,7 @@ function releaseCard(r, { showDate = false, viewYear = null, isToday = false } =
       <button class="artist" data-band="${r.BandId}">${esc(r.Artist)}</button>
       <div class="title">${esc(r.Title)}</div>
       <div class="meta">${esc([isMoment(r) ? 'Moment in time' : r.ReleaseType, r.ReleaseRegion ? `${r.ReleaseRegion} release` : null, chart, note, r.Label].filter(Boolean).join(' · '))}</div>
-      ${r.WriteUp ? `<div class="writeup">${renderWriteUp(r.WriteUp)}</div>` : ''}
+      ${r.WriteUp ? `<div class="writeup" tabindex="0" aria-expanded="false" aria-label="Write-up – press Enter to show it all">${renderWriteUp(r.WriteUp)}</div>` : ''}
       ${listenLinks(r)}
       ${heartHtml(r)}
       ${spotHtml('rel', r)}
@@ -435,10 +435,11 @@ async function addGigPhotos(g, files) {
 function openPic(n) {
   const list = window.__gigPics || []; if (!list.length) return;
   let i = n;
-  const box = document.createElement('div'); box.className = 'lightbox'; box.tabIndex = -1;
+  const opener = document.activeElement; const box = document.createElement('div'); box.className = 'lightbox'; box.tabIndex = -1;
+  box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Photo viewer – press Escape to close');
   const draw = () => { box.innerHTML = `<img src="${esc(list[i])}" alt="Photo ${i + 1} of ${list.length}">${list.length > 1 ? `<button class="lbp" aria-label="Previous">‹</button><button class="lbn2" aria-label="Next">›</button><span class="lbc">${i + 1} / ${list.length}</span>` : ''}<button class="lbclose" aria-label="Close">✕</button>`; };
   draw(); document.body.append(box); box.focus();
-  const close = () => { box.remove(); document.removeEventListener('keydown', key); };
+  const close = () => { box.remove(); document.removeEventListener('keydown', key); try { opener && opener.focus(); } catch { /* ignore */ } };
   const move = s => { i = (i + s + list.length) % list.length; draw(); };
   const key = e => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') move(1); if (e.key === 'ArrowLeft') move(-1); };
   document.addEventListener('keydown', key);
@@ -597,4 +598,17 @@ document.addEventListener('click', async e => {
     await navigator.clipboard.writeText(`${text}\n${url}`);
     const old = b.textContent; b.textContent = '✅ Copied'; setTimeout(() => { b.textContent = old; }, 2000);
   } catch (err) { if (err && err.name !== 'AbortError') { b.textContent = 'Couldn\'t share'; } }
+});
+
+// Accessibility (2 Jan 2027): a release write-up opens with the keyboard too (Enter or Space), and says whether it's open
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const wu = e.target.closest && e.target.closest('.card .writeup');
+  if (!wu || e.target !== wu) return;
+  e.preventDefault();
+  const c = wu.closest('.card'); c.classList.toggle('open'); wu.setAttribute('aria-expanded', c.classList.contains('open') ? 'true' : 'false');
+});
+document.addEventListener('click', e => {
+  const wu = e.target.closest && e.target.closest('.card .writeup');
+  if (wu) setTimeout(() => wu.setAttribute('aria-expanded', wu.closest('.card').classList.contains('open') ? 'true' : 'false'), 0);
 });
