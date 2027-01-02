@@ -52,7 +52,8 @@ upl=''.join(f'<li style="margin:0 0 6px">{e(r["Artist"])} – <b>{e(r["Title"])}
 SEP='<tr><td style="padding:28px 24px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td height="1" style="height:1px;line-height:1px;font-size:1px;background:#e2e4e8">&nbsp;</td><td width="48" height="3" bgcolor="#e8b04a" style="width:48px;height:3px;line-height:3px;font-size:1px;background:#e8b04a">&nbsp;</td><td height="1" style="height:1px;line-height:1px;font-size:1px;background:#e2e4e8">&nbsp;</td></tr></table></td></tr>'
 _g=Image.open(io.BytesIO(urllib.request.urlopen(f"{B}/api/guess-image/{gq['day']}.jpg",timeout=60).read())).crop((110,100,970,960)); _b=io.BytesIO(); _g.save(_b,'JPEG')
 gimg=save(_b.getvalue(),'guess',1.0,440)
-vids=get('/api/youtube/latest?days=7')[:6]
+MAXV=int(os.environ.get('MAXV','6'))  # Gmail test sends allow 10 images in all
+vids=get('/api/youtube/latest?days=7')[:MAXV]
 vc=[]
 for v in vids:
     short=v.get('short')
