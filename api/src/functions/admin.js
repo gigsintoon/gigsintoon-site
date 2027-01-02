@@ -428,3 +428,80 @@ app.http('adminMarkSent', {
     return S.markSent(request, context);
   }
 });
+
+// GET /api/manage/storage-usage (2 Jan 2027) -> bytes and file counts per container and top-level folder
+app.http('adminStorageUsage', {
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  route: 'manage/storage-usage',
+  handler: async (request, context) => {
+    if (!isOwner(request)) return json({ error: 'Not allowed.' }, 403);
+    try {
+      const svc = BlobServiceClient.fromConnectionString(process.env.STORAGE_CONNECTION_STRING);
+      const out = {};
+      for await (const c of svc.listContainers()) {
+        const t = { bytes: 0, files: 0, folders: {} };
+        for await (const b of svc.getContainerClient(c.name).listBlobsFlat()) {
+          const n = b.properties.contentLength || 0, top = b.name.includes('/') ? b.name.split('/')[0] : '(top)';
+          t.bytes += n; t.files++;
+          const f = t.folders[top] || (t.folders[top] = { bytes: 0, files: 0 });
+          f.bytes += n; f.files++;
+        }
+        out[c.name] = t;
+      }
+      return json(out);
+    } catch (err) {
+      return failDetail(context, err);
+    }
+  }
+});
+
+// Blob soft delete (2 Jan 2027): GET shows the media account's blob service settings; POST {days} turns on
+// "soft delete" so a deleted or overwritten file can be restored for that many days (0 turns it off).
+app.http('adminBlobSettings', {
+  methods: ['GET', 'POST'],
+  authLevel: 'anonymous',
+  route: 'manage/blob-settings',
+  handler: async (request, context) => {
+    if (!isOwner(request)) return json({ error: 'Not allowed.' }, 403);
+    try {
+      const svc = BlobServiceClient.fromConnectionString(process.env.STORAGE_CONNECTION_STRING);
+      if (request.method === 'POST') {
+        const b = await request.json().catch(() => ({}));
+        const days = Math.max(0, Math.min(365, parseInt(b.days, 10) || 0));
+        await svc.setProperties({ deleteRetentionPolicy: days ? { enabled: true, days } : { enabled: false } });
+      }
+      const p = await svc.getProperties();
+      return json({ ok: true, softDelete: p.deleteRetentionPolicy, versioning: p.isVersioningEnabled ?? null, staticWebsite: p.staticWebsite && p.staticWebsite.enabled });
+    } catch (err) {
+      return failDetail(context, err);
+    }
+  }
+});
+
+// Social card clean-up (2 Jan 2027): POST {days:60, dryRun} removes files under media/social/ last changed more
+// than `days` ago. Buffer keeps its own copy of every picture once a post is made, so old cards aren't needed.
+// Run weekly by the "Social card tidy-up" workflow.
+app.http('adminSocialPrune', {
+  methods: ['POST'],
+  authLevel: 'anonymous',
+  route: 'manage/social-prune',
+  handler: async (request, context) => {
+    if (!isOwner(request)) return json({ error: 'Not allowed.' }, 403);
+    try {
+      const b = await request.json().catch(() => ({}));
+      const days = Math.max(30, parseInt(b.days, 10) || 60), dry = !!b.dryRun;
+      const cutoff = Date.now() - days * 86400000, c = mediaContainer();
+      let removed = 0, bytes = 0, kept = 0; const sample = [];
+      for await (const x of c.listBlobsFlat({ prefix: 'social/' })) {
+        const t = x.properties.lastModified ? x.properties.lastModified.getTime() : Date.now();
+        if (t >= cutoff) { kept++; continue; }
+        if (!dry) await c.deleteBlob(x.name, { deleteSnapshots: 'include' }).catch(() => {});
+        removed++; bytes += x.properties.contentLength || 0; if (sample.length < 5) sample.push(x.name);
+      }
+      return json({ ok: true, dryRun: dry, days, removed, mb: Math.round(bytes / 1048576), kept, sample });
+    } catch (err) {
+      return failDetail(context, err);
+    }
+  }
+});
