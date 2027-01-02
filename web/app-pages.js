@@ -52,6 +52,7 @@ function canonicalPath() {
   if (/^\d{2}-\d{2}$/.test(p.get('date') || '')) return '/day/' + p.get('date');
   if (/^\d{4}$/.test(p.get('year') || '')) return '/year/' + p.get('year');
   if (/^(week|favourites|stats|guess)$/.test(p.get('page') || '')) return '/' + p.get('page');
+  if (p.get('venue')) return '/venue/' + encodeURIComponent(p.get('venue'));
   return location.pathname + location.search;
 }
 function setMeta(title, desc) {
@@ -367,6 +368,7 @@ async function showYear(year) {
 // Venue page: every gig there
 async function showVenue(name) {
   showOnly('venueView');
+  $('venueBody').dataset.v = name;
   nav(`/?venue=${encodeURIComponent(name)}`);
   $('venueTitle').textContent = name; $('venueBody').innerHTML = '<p class="muted">Loading…</p>';
   try {
@@ -381,6 +383,20 @@ async function showVenue(name) {
     $('venueBody').innerHTML = `<p class="muted">${v.gigs.length} gig${v.gigs.length === 1 ? '' : 's'}${v.city ? ' · ' + esc(v.city) : ''} · still adding more</p>`
       + (strip.length ? `<h2 class="vpics-h">Photos from ${esc(v.venue)}</h2><div class="vpics">${strip.map((p, n) => `<button class="pic" data-pic="${n}" aria-label="View larger"><img src="${esc(thumb(p.u, 320))}" alt="${esc(p.alt)}" loading="lazy"></button>`).join('')}</div>${pics.length > strip.length ? `<p class="muted small">Showing ${strip.length} of ${pics.length} photos – open a gig for the rest.</p>` : ''}<h2 class="vpics-h">Gigs</h2>` : '')
       + (v.gigs.map(gigCardDated).join('') || '<p class="empty">No gigs here yet.</p>');
+  } catch (e) { $('venueBody').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+
+// All venues (2 Jan 2027): every venue with a gig memory, linked from Stats
+async function showVenues() {
+  showOnly('venueView');
+  nav('/?page=venues');
+  setMeta('Venues', 'Every venue I have gig memories from, with photos and setlists.');
+  $('venueTitle').textContent = 'Venues'; $('venueBody').innerHTML = '<p class="muted">Loading…</p>';
+  try {
+    const s = await api('stats');
+    const v = s.venues || [];
+    $('venueBody').innerHTML = `<p class="muted">${v.length} venue${v.length === 1 ? '' : 's'} with gig memories – tap one for every gig, photo and setlist from there.</p>
+      <ul class="venuelist">${v.map(x => `<li><a href="/venue/${encodeURIComponent(x.Venue)}" data-venue="${esc(x.Venue)}">${esc(x.Venue)}</a> <span class="muted">${x.N} gig${x.N === 1 ? '' : 's'}</span></li>`).join('')}</ul>`;
   } catch (e) { $('venueBody').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
 }
 
@@ -449,7 +465,7 @@ async function showStats() {
       </div>
       <div class="statgrid">
         ${s.gigBands.length ? `<section><h2>Seen live most</h2>${bars(s.gigBands, null, 'N', bandLink, 10)}</section>` : ''}
-        <section><h2>Most-visited venues</h2>${bars(s.venues, null, 'N', venueLink, 10)}</section>
+        <section><h2>Most-visited venues</h2>${bars(s.venues, null, 'N', venueLink, 10)}<p><a href="/?page=venues" data-venues>See all ${s.venues.length} venues ›</a></p></section>
         <section><h2>Gigs by year</h2>${bars(s.gigYears, r => r.Year)}</section>
       </div>`;
     $('statsBody').onclick = e => {

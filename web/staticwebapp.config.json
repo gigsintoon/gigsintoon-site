@@ -17,6 +17,29 @@
       "rewrite": "/api/share"
     },
     {
+      "route": "/venue/*",
+      "rewrite": "/api/share"
+    },
+    {
+      "route": "/rss.xml",
+      "rewrite": "/api/rss"
+    },
+    {
+      "route": "/embed",
+      "rewrite": "/embed.html",
+      "headers": {
+        "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors *",
+        "X-Frame-Options": "ALLOWALL"
+      }
+    },
+    {
+      "route": "/embed.html",
+      "headers": {
+        "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors *",
+        "X-Frame-Options": "ALLOWALL"
+      }
+    },
+    {
       "route": "/year/*",
       "rewrite": "/api/share"
     },

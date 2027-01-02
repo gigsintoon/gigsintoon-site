@@ -28,6 +28,8 @@ try { const ssr = document.getElementById('ssr'); if (ssr) ssr.remove(); } catch
 (() => {
   const pm = /^\/(week|favourites|stats|guess)\/?$/.exec(location.pathname);   // menu short links (31 Dec 2026)
   if (pm) { history.replaceState(history.state, '', `/?page=${pm[1]}${location.search ? '&' + location.search.slice(1) : ''}${location.hash}`); return; }
+  const vm = /^\/venue\/([^/]{1,120})\/?$/.exec(location.pathname);   // venue short links (2 Jan 2027)
+  if (vm) { let n = ''; try { n = decodeURIComponent(vm[1]); } catch { /* ignore */ } history.replaceState(history.state, '', `/?venue=${encodeURIComponent(n)}${location.hash}`); return; }
   const m = /^\/(band|gig|day|year)\/([\w-]{1,10})\/?$/.exec(location.pathname);
   if (!m) return;
   try { sessionStorage.setItem('landing', JSON.stringify({ p: `/${m[1]}/${m[2]}`, r: document.referrer, t: Date.now() })); } catch { /* ignore */ }
@@ -255,7 +257,7 @@ const isMine = (kind, id) => (myReacts()[kind] || []).includes(id);
 function heartHtml(r) {
   if (!r.ReleaseDate || String(r.ReleaseDate).slice(0, 10) > new Date().toISOString().slice(0, 10)) return '';   // not out yet
   const md = String(r.ReleaseDate).slice(5, 10);
-  return `<div class="reactrow"><button type="button" class="react heart" data-react="rel" data-id="${r.ReleaseId}" data-share="/day/${md}" data-what="${esc(r.Title)} by ${esc(r.Artist)}" aria-pressed="false" aria-label="Love ${esc(r.Title)}">${HEART_SVG}<span class="rn"></span></button><span class="rh">Tap if you love it</span></div>`;
+  return `<div class="reactrow"><button type="button" class="react heart" data-react="rel" data-id="${r.ReleaseId}" data-share="/day/${md}" data-what="${esc(r.Title)} by ${esc(r.Artist)}" aria-pressed="false" aria-label="Love ${esc(r.Title)}">${HEART_SVG}<span class="rn"></span></button><span class="rh">Tap if you love it</span><button type="button" class="ghost rshare" data-rshare="${md}" data-y="${r.ReleaseYear}" data-a="${esc(r.Artist)}" data-t="${esc(r.Title)}" data-k="${esc(r.ReleaseType || '')}" aria-label="Share ${esc(r.Title)}">📤 Share</button></div>`;
 }
 function wentHtml(id) {
   return `<div class="wentrow"><div class="rq">Were you there?</div><div class="wentline"><button type="button" class="react went" data-react="gig" data-id="${id}" data-share="/gig/${id}" aria-pressed="false">${TICKET_SVG}<span class="rl">I was there</span></button><span class="rc"></span></div></div>`;
@@ -578,3 +580,21 @@ document.addEventListener('click', e => {
   d.querySelector('#spotMsg').textContent = '';
   d.showModal();
 }, true);
+
+// Share a release (2 Jan 2027): "30 years ago today, Band released Title" + the day's link, so fans and bands can repost it
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-rshare]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const now = ukToday(), md = b.dataset.rshare, y = +b.dataset.y, ago = now.getUTCFullYear() - y;
+  const isToday = md === `${String(now.getUTCMonth() + 1).padStart(2, '0')}-${String(now.getUTCDate()).padStart(2, '0')}`;
+  const kind = (b.dataset.k || '').toLowerCase();
+  const what = kind === 'album' ? 'the album ' : kind === 'single' ? 'the single ' : kind === 'ep' ? 'the EP ' : '';
+  const when = isToday ? (ago > 0 ? `${ago} year${ago === 1 ? '' : 's'} ago today` : 'Out today') : `On this day in ${y}`;
+  const text = `${when}, ${b.dataset.a} released ${what}${b.dataset.t} 🎶`;
+  const url = `https://www.gigsintoon.co.uk/day/${md}`;
+  try {
+    if (navigator.share) { await navigator.share({ text, url }); return; }
+    await navigator.clipboard.writeText(`${text}\n${url}`);
+    const old = b.textContent; b.textContent = '✅ Copied'; setTimeout(() => { b.textContent = old; }, 2000);
+  } catch (err) { if (err && err.name !== 'AbortError') { b.textContent = 'Couldn\'t share'; } }
+});

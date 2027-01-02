@@ -3,6 +3,7 @@ const {
   json, fail, store, isOwner, overLimit, prelaunch, prelaunchResponse, crypto, cat, fc, S, sharp, fetchImage, blurred, ukWeek, ukDay, DAILY_FROM, guessPeriod, ukHour, dayBefore, puzzleFor, isRight, signTok, readTok, cleanName, BAD_NAME, boardTop, tallyFor, bumpTally, scoresFor, addScore, removeScore, resetDay, puzzleCached, thumbCache, MEDIA_PREFIX
 } = require('../shared-releases');
 
+const leagueCache = new Map();
 app.http('guess', {
   methods: ['GET', 'POST'],
   authLevel: 'anonymous',
@@ -17,6 +18,29 @@ app.http('guess', {
       if (/^\d{4}-\d{2}-\d{2}$/.test(pv)) {      // owner only: pick (or show) a day's cover in advance
         const pp = await puzzleFor(pv);
         return json({ day: pv, answer: pp ? { artist: pp.Artist, title: pp.Title, year: pp.ReleaseYear, id: pp.ReleaseId } : null });
+      }
+      // GET /api/guess?league=week|month (2 Jan 2027): points from each day's named leaderboard so far this week
+      // (Monday on) or this month – 10, 8, 6, 5, 4, 3, 2 for the top seven, 1 for everyone else who got it and added a name.
+      const lg = request.method === 'GET' ? String(request.query.get('league') || '') : '';
+      if (lg === 'week' || lg === 'month') {
+        const ck = lg + week, hit = leagueCache.get(ck);
+        if (hit && Date.now() - hit.at < 10 * 60000) return json(hit.data);
+        const t = new Date(week + 'T12:00:00Z'), days = [];
+        const start = lg === 'month' ? new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1, 12)) : new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 86400000);
+        for (let d = start; d <= t; d = new Date(d.getTime() + 86400000)) { const k = d.toISOString().slice(0, 10); if (k >= DAILY_FROM) days.push(k); }
+        const PTS = [10, 8, 6, 5, 4, 3, 2], tot = new Map();
+        for (const day of days) {
+          const list = await scoresFor(day);
+          list.forEach((e, i) => {
+            const key = String(e.name || '').trim().toLowerCase(); if (!key) return;
+            const o = tot.get(key) || { name: e.name, points: 0, wins: 0, days: 0 };
+            o.points += PTS[i] || 1; o.days++; if (i === 0) o.wins++; o.name = e.name; tot.set(key, o);
+          });
+        }
+        const table = [...tot.values()].sort((a, b) => b.points - a.points || b.wins - a.wins || a.name.localeCompare(b.name)).slice(0, 25);
+        const data = { league: lg, from: days[0] || week, to: week, days: days.length, table };
+        leagueCache.set(ck, { at: Date.now(), data });
+        return json(data);
       }
       const rq = request.method === 'GET' ? String(request.query.get('results') || '') : '';
       if (rq) {

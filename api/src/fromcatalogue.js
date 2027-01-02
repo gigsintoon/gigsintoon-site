@@ -138,7 +138,7 @@ function band(s, id, all) {
     const own = Object.entries(map).find(([, v]) => v.id === band.BandId);
     if (own) band.XHandle = '@' + own[0];
   }
-  const gigs = sortBy(s.Gigs.filter(g => (s.gigBands.get(g.GigId) || []).some(x => x.BandId === id) && (all || (g.Status === 'Posted' && mdReached(g.GigMonth, g.GigDay, T))))
+  const gigs = sortBy(s.Gigs.filter(g => (s.gigBands.get(g.GigId) || []).some(x => x.BandId === id) && (all || (g.Status === 'Posted' && d10(g.GigDate) <= T.s))   /* 2 Jan 2027: was 'anniversary reached this year', which hid almost every gig from band and venue pages after New Year */)
     .map(g => gigRow(s, g)), (a, b) => cmp(d10(b.GigDate), d10(a.GigDate)));
   return { band, releases, gigs, handles: handlesFor(map, [...releases, ...gigs].map(x => x.WriteUp)), admin: all };
 }
@@ -236,12 +236,15 @@ function sitemapUrls(s) {
   [...new Set(V.map(r => r.BandId))].sort((a, b) => a - b).forEach(id => urls.push(`/band/${id}`));
   s.Gigs.filter(g => g.Status === 'Posted').forEach(g => urls.push(`/gig/${g.GigId}`));
   [...new Set(V.map(r => r.ReleaseYear))].sort((a, b) => a - b).forEach(y => urls.push(`/year/${y}`));
+  // Venue pages (2 Jan 2027)
+  [...new Set(s.Gigs.filter(g => g.Status === 'Posted').map(g => vnOf(s, g)).filter(Boolean))].sort().forEach(v => urls.push(`/venue/${encodeURIComponent(v)}`));
+  urls.push('/?page=venues');
   return urls;
 }
 
 function venue(s, name, all) {
   const T = today(), want = venueKey(name);
-  const gigs = sortBy(s.Gigs.filter(g => eqText(vnOf(s, g), want) && (all || (g.Status === 'Posted' && mdReached(g.GigMonth, g.GigDay, T))))
+  const gigs = sortBy(s.Gigs.filter(g => eqText(vnOf(s, g), want) && (all || (g.Status === 'Posted' && d10(g.GigDate) <= T.s))   /* 2 Jan 2027: was 'anniversary reached this year', which hid almost every gig from band and venue pages after New Year */)
     .map(g => ({ ...gigRow(s, g), City: (s.venues.get(g.VenueId) || {}).City ?? null })), (a, b) => cmp(d10(a.GigDate), d10(b.GigDate)));
   return { venue: name.replace(/ Students['’] Union| Newcastle/g, '').trim(), city: gigs[0]?.City || null, gigs };
 }
